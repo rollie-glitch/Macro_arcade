@@ -96,6 +96,7 @@ label{font-weight:700;font-size:14px;display:block;margin-bottom:4px}
 .ticket small{font-weight:800;color:var(--soft)}.ticket h3{font-size:22px;margin:2px 0 8px}
 .news{margin:6px 0 0;font-weight:700;font-size:17px;display:flex;gap:8px}
 .news span{flex:none;background:var(--navy);color:var(--gold);font-family:Fredoka;border-radius:8px;padding:0 8px;height:26px;font-size:14px;line-height:26px}
+.mk{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);color:var(--soft);font-size:15px}.mk b{color:var(--ink)}
 .boss{display:inline-block;background:var(--bad);color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:2px 10px;margin-left:6px;vertical-align:middle}
 .graphcard{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:8px}
 .graphcard svg{display:block;width:100%;height:auto}
@@ -148,7 +149,7 @@ label{font-weight:700;font-size:14px;display:block;margin-bottom:4px}
     <div class="play">
       <div>
         <div class="ticket" id="ticket"></div>
-        <div class="graphcard"><svg id="g" viewBox="0 0 400 310" role="img" aria-label="Supply and demand graph"></svg><div class="cap" id="cap"></div></div>
+        <div class="graphcard"><svg id="g" viewBox="0 0 400 310" role="img" aria-label="Supply and demand graph for this round's market"></svg><div class="cap" id="cap"></div></div>
       </div>
       <div class="q" id="qbox"></div>
     </div>
@@ -245,8 +246,9 @@ function round(){
   G.r=r;G.step=0;G.marks=[];G.shown=[];G.price=null;G.lock=false;
   G.steps=r.boss?['s0','s1','bp','bq']:['s0','det','price','qty'];
   G.detOpts=r.boss?null:shuffle([r.det,...shuffle(DET[r.c].filter(x=>x!==r.det),G.rand).slice(0,3)],G.rand);
-  $('ticket').innerHTML=`<small>Round ${G.ri+1} · Your stand today</small><h3>${esc(r.m)}${r.boss?'<span class="boss">Double shift</span>':''}</h3>`+
-    (r.boss?r.hs.map((h,i)=>`<p class="news"><span>${i?'AND':'NEWS'}</span>${esc(h)}</p>`).join(''):`<p class="news"><span>NEWS</span>${esc(r.h)}</p>`);
+  G.mk=r.m.toLowerCase();
+  $('ticket').innerHTML=`<small>Round ${G.ri+1} · Your stand sells</small><h3>${esc(r.m)}${r.boss?'<span class="boss">Double shift</span>':''}</h3>`+
+    (r.boss?r.hs.map((h,i)=>`<p class="news"><span>${i?'AND':'NEWS'}</span>${esc(h)}</p>`).join(''):`<p class="news"><span>NEWS</span>${esc(r.h)}</p>`)+`<p class="mk">The graph shows the <b>market for ${esc(G.mk)}</b>. How does ${r.boss?'this news':'this headline'} change it?</p>`;
   $('sRound').textContent=`${G.ri+1}/10`;
   draw(false);ask();
   if(G.mode==='c'){G.limit=r.boss?60:45;G.left=G.limit;clearInterval(tick);tick=setInterval(()=>{G.left-=.25;timerUI();if(G.left<=0){clearInterval(tick);timeUp()}},250);timerUI()}
@@ -256,16 +258,16 @@ function timerUI(){const p=Math.max(0,G.left/G.limit);$('tBar').style.width=p*10
 function question(){
   const r=G.r,s=G.steps[G.step];
   if(s==='s0'||s==='s1'){const i=s==='s0'?0:1;const [c,d]=r.boss?r.sh[i]:[r.c,r.d];
-    return{t:r.boss?`Headline ${i+1}: which curve shifts, and which way?`:'Which curve shifts, and which way?',o:SHIFT_OPTS.map(o=>o[2]),a:SHIFT_OPTS.findIndex(o=>o[0]===c&&o[1]===d),
+    return{t:r.boss?`Headline ${i+1}: in the market for ${G.mk}, which curve shifts, and which way?`:`In the market for ${G.mk}, which curve shifts, and which way?`,o:SHIFT_OPTS.map(o=>o[2]),a:SHIFT_OPTS.findIndex(o=>o[0]===c&&o[1]===d),
       x:r.boss?`${label(c,d)}: "${r.hs[i]}"`:`${label(r.c,r.d)}. ${r.x}`}}
-  if(s==='det')return{t:'What caused the shift? Name the determinant.',o:G.detOpts,a:G.detOpts.indexOf(r.det),x:`The determinant is ${r.det.toLowerCase()}. ${r.x}`};
-  if(s==='price'){const e=effect(r.c,r.d);return{t:'Set your price for today.',o:['Raise my price','Keep my price','Lower my price'],a:e.P>0?0:2,
+  if(s==='det')return{t:`What caused the shift in the market for ${G.mk}? Name the determinant.`,o:G.detOpts,a:G.detOpts.indexOf(r.det),x:`The determinant is ${r.det.toLowerCase()}. ${r.x}`};
+  if(s==='price'){const e=effect(r.c,r.d);return{t:`Set your price for ${G.mk} today.`,o:['Raise my price','Keep my price','Lower my price'],a:e.P>0?0:2,
       x:e.P>0?'The new equilibrium price is higher. If you keep the old price, more people want to buy than you can supply: a shortage.':'The new equilibrium price is lower. If you keep the old price, you end up with unsold goods: a surplus.'}}
-  if(s==='qty'){const e=effect(r.c,r.d);return{t:'At the new equilibrium, how many units change hands?',o:['More than before','Same as before','Fewer than before'],a:e.Q>0?0:2,
+  if(s==='qty'){const e=effect(r.c,r.d);return{t:`At the new equilibrium, what happens to the quantity of ${G.mk} sold?`,o:['More than before','Same as before','Fewer than before'],a:e.Q>0?0:2,
       x:`${r.c==='D'?(r.d>0?'Demand rose, so price and quantity both rise.':'Demand fell, so price and quantity both fall.'):(r.d>0?'Supply rose, so price falls and quantity rises.':'Supply fell, so price rises and quantity falls.')}`}}
   const k=s==='bp'?'P':'Q',a=r.sh.map(([c,d])=>effect(c,d)[k]),net=a[0]+a[1];
   const parts=r.sh.map(([c,d])=>`${label(c,d)} → ${k==='P'?'price':'quantity'} ${word(effect(c,d)[k])}`).join('; ');
-  return{t:k==='P'?'Both shifts together: what happens to the equilibrium price?':'Both shifts together: what happens to the equilibrium quantity?',o:['It rises','It falls','Can\'t tell (indeterminate)'],a:net>0?0:net<0?1:2,
+  return{t:k==='P'?`Both shifts together: what happens to the equilibrium price of ${G.mk}?`:`Both shifts together: what happens to the equilibrium quantity of ${G.mk}?`,o:['It rises','It falls','Can\'t tell (indeterminate)'],a:net>0?0:net<0?1:2,
     x:`${parts}. ${net===0?'The two shifts pull in opposite directions, so the answer depends on which shift is bigger: indeterminate.':'Both shifts push the same way, so we know the direction for sure.'}`}
 }
 
@@ -311,7 +313,7 @@ function draw(anim){
   const e0=eq(0,0),e1=eq(sD,sS),moved=sD||sS;
   const navy='light-dark(#14213d,#dfe6f5)',col={D:'#2a6fdb',S:'#d0701f'};
   let h=`<line x1="46" y1="20" x2="46" y2="272" stroke="currentColor" stroke-width="2"/><line x1="46" y1="272" x2="384" y2="272" stroke="currentColor" stroke-width="2"/>
-   <text x="18" y="30" font-weight="800" font-size="15" fill="currentColor">P</text><text x="370" y="296" font-weight="800" font-size="15" fill="currentColor">Q</text>`;
+   <text x="215" y="14" text-anchor="middle" font-weight="800" font-size="14" fill="currentColor">Market for ${esc(G.mk)}</text><text x="18" y="30" font-weight="800" font-size="15" fill="currentColor">P</text><text x="370" y="296" font-weight="800" font-size="15" fill="currentColor">Q</text>`;
   const guide=(e,lbl,c)=>`<path d="M46 ${Y(e.P)}H${X(e.Q)}V272" fill="none" stroke="${c}" stroke-dasharray="4 4" stroke-width="1.5"/><text x="40" y="${Y(e.P)+5}" text-anchor="end" font-size="13" font-weight="700" fill="${c}">P${lbl}</text><text x="${X(e.Q)}" y="290" text-anchor="middle" font-size="13" font-weight="700" fill="${c}">Q${lbl}</text>`;
   h+=guide(e0,moved?'₁':'',moved?'#8a93a8':'currentColor');
   ['D','S'].forEach(k=>{const s=k==='D'?sD:sS,end=k==='D'?Y(.9):Y(9.3);
@@ -322,12 +324,12 @@ function draw(anim){
   if(moved)h+=guide(e1,'₂','#c8902a');
   h+=`<circle cx="${X(e0.Q)}" cy="${Y(e0.P)}" r="6" fill="${moved?'#8a93a8':navy}"/>`;
   if(moved)h+=`<circle class="dot" cx="${X(e1.Q)}" cy="${Y(e1.P)}" r="7" fill="#e9b44c" stroke="#14213d" stroke-width="2"/>`;
-  let cap=moved?'':'Starting market: equilibrium where supply meets demand.';
+  let cap=moved?'':`Starting market for ${G.mk}: equilibrium is where supply meets demand.`;
   if(!r.boss&&G.price!==null){const p=5+G.price,Qd=9-p+sD,Qs=p-1+sS,gap=Qd-Qs;
     if(Math.abs(gap)>.01){const c=gap>0?'#d14343':'#7a3fbf',a=X(Math.min(Qd,Qs)),b=X(Math.max(Qd,Qs));
       h+=`<line x1="46" x2="384" y1="${Y(p)}" y2="${Y(p)}" stroke="${c}" stroke-width="2"/><rect x="${a}" y="${Y(p)-7}" width="${b-a}" height="14" rx="4" fill="${c}" opacity=".85"/>
       <text x="${(a+b)/2}" y="${gap>0?Y(p)+24:Y(p)-12}" text-anchor="middle" font-size="14" font-weight="800" fill="${c}">${gap>0?'Shortage':'Surplus'}</text>`;
-      cap=gap>0?`At your price, buyers want ${Qd.toFixed(0)} units but you supply only ${Qs.toFixed(0)}: a shortage of ${gap.toFixed(0)}. You left money on the table.`:`At your price, you supply ${Qs.toFixed(0)} units but buyers want only ${Qd.toFixed(0)}: ${(-gap).toFixed(0)} go unsold.`}
+      cap=gap>0?`At your price, buyers want ${Qd.toFixed(0)} units of ${G.mk} but you supply only ${Qs.toFixed(0)}: a shortage of ${gap.toFixed(0)}. You could have charged more.`:`At your price, you supply ${Qs.toFixed(0)} units of ${G.mk} but buyers want only ${Qd.toFixed(0)}: ${(-gap).toFixed(0)} go unsold.`}
     else cap='Your price matches the new equilibrium: quantity demanded equals quantity supplied. No shortage, no surplus.'}
   else if(moved)cap=r.boss&&G.shown.length===2&&G.steps[G.step]!=='s1'?'Graph drawn with equal-sized shifts. When one variable is indeterminate, it stays put here only because the shifts happen to be the same size.':'The gold dot is the new equilibrium.';
   $('g').innerHTML=h;$('g').style.color='var(--ink)';$('cap').textContent=cap;
