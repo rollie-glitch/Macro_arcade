@@ -59,11 +59,11 @@
 {
 const MACHINES=[
  {n:1,t:'Market Stall',c:'#ffd23f',d:'Run a stand. Shift supply and demand, name the determinant, and price your goods before a shortage or surplus hits.',live:1},
- {n:2,t:'Data Desk',c:'#35e0ff',d:'Sort events into GDP components and unemployment types, read the business cycle, and run CPI and real-GDP math.',live:0},
- {n:3,t:'Shift Happens',c:'#ff4fd8',d:'A graphing arcade: shift AD, SRAS, and LRAS, then call the price level, real GDP, and unemployment.',live:0},
- {n:4,t:'Bank Boss',c:'#2ee59d',d:'Run a bank under a reserve requirement, multiply the money supply, and follow the Fed into the money market.',live:0},
- {n:5,t:'Fed Chair',c:'#a98bff',d:'Diagnose the gap, pick fiscal and monetary policy, and ride the Phillips curve through shocks.',live:0},
- {n:6,t:'Currency Trader',c:'#ff9f1c',d:'Chain interest rates to capital flows, exchange rates, and net exports, and balance the payments.',live:0}];
+ {n:2,t:'Data Desk',c:'#35e0ff',d:'Sort events into GDP components and unemployment types, read the business cycle, and run CPI and real-GDP math.',live:1},
+ {n:3,t:'Shift Happens',c:'#ff4fd8',d:'A graphing arcade: shift AD, SRAS, and LRAS, then call the price level, real GDP, and unemployment.',live:1},
+ {n:4,t:'Bank Boss',c:'#2ee59d',d:'Run a bank under a reserve requirement, multiply the money supply, and follow the Fed into the money market.',live:1},
+ {n:5,t:'Fed Chair',c:'#a98bff',d:'Diagnose the gap, pick fiscal and monetary policy, and ride the Phillips curve through shocks.',live:1},
+ {n:6,t:'Currency Trader',c:'#ff9f1c',d:'Chain interest rates to capital flows, exchange rates, and net exports, and balance the payments.',live:1}];
 const {esc,checkCode}=Arcade;
 document.getElementById('floor').innerHTML=MACHINES.map(m=>`<a class="cab ${m.live?'':'off'}" href="${m.live?`unit${m.n}.html`:'#'}" style="--c:${m.c}" ${m.live?'':'aria-disabled="true" tabindex="-1"'}>
   <div class="mq">UNIT ${m.n}</div><div class="scr"><h2>${esc(m.t.toUpperCase())}</h2><p>${esc(m.d)}</p></div>

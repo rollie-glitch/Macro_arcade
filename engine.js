@@ -10,7 +10,7 @@ const shuffle=(arr,r)=>{const a=arr.slice();for(let i=a.length-1;i>0;i--){const 
 const pick=(arr,n,r)=>shuffle(arr,r).slice(0,n);
 const checkCode=(unit,name,set,score)=>hash(`${String(name).trim().toLowerCase()}|${String(set).trim().toUpperCase()}|${score}|macro-arcade-u${unit}`).toString(36).toUpperCase().slice(-5).padStart(5,'0');
 /* options helper: shuffle answer choices but keep the correct index */
-const mc=(t,correct,wrong,x,r,keepOrder)=>{const o=keepOrder?[correct,...wrong]:shuffle([correct,...wrong],r);return{t,o,a:o.indexOf(correct),x}};
+const mc=(t,correct,wrong,x,r,keepOrder)=>{wrong=[...new Set(wrong)].filter(w=>w!==correct);const o=keepOrder?[correct,...wrong]:shuffle([correct,...wrong],r);return{t,o,a:o.indexOf(correct),x}};
 const fixed=(t,o,a,x)=>({t,o,a,x});
 
 /* ---------- graph ---------- */
@@ -18,11 +18,11 @@ const X=q=>50+q*33,Y=p=>280-p*25;
 const sub=['','₁','₂'];
 function lineQ(type,s,P){return type==='down'?9-P+s:type==='up'?P-1+s:4+s}
 function seg(type,s){
-  if(type==='vert')return`M${X(4+s)} ${Y(9.6)}L${X(4+s)} ${Y(.2)}`;
+  if(type==='vert')return`M${X(4+s)} ${Y(9.1)}L${X(4+s)} ${Y(.2)}`;
   let a=null,b=null;for(let P=.3;P<=9.7;P+=.05){const Q=lineQ(type,s,P);if(Q>=.2&&Q<=9.8){if(!a)a=[X(Q),Y(P)];b=[X(Q),Y(P)]}}
   return a?`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`:''}
 function labelAt(type,s){
-  if(type==='vert')return[X(4+s),Y(9.6)-8,'middle'];
+  if(type==='vert')return[X(4+s),Y(9.1)-8,'middle'];
   if(type==='down'){const P=Math.max(.3,9+s-9.8);return[X(lineQ(type,s,P))+4,Y(P)-8,'start']}
   const P=Math.min(9.7,9.8+1-s);return[X(lineQ(type,s,P))+6,Y(P)+12,'start']}
 function inter(a,b){
@@ -47,7 +47,7 @@ function graph(o){
   lines.forEach(l=>{const s=l.s||0,[lx,ly,an]=labelAt(l.type,0);
     h+=`<path d="${seg(l.type,0)}" stroke="${l.color}" stroke-width="${s?2:4}" ${s?'stroke-dasharray="6 5" opacity=".5"':''} fill="none" stroke-linecap="round" ${s?'':`style="filter:drop-shadow(0 0 4px ${l.color})"`}/>
       <text x="${lx}" y="${ly}" text-anchor="${an}" font-size="13" font-weight="800" fill="${l.color}" ${s?'opacity=".6"':''}>${esc(l.name)}${s?'₁':''}</text>`;
-    if(s){const [nx,ny,na]=labelAt(l.type,s);h+=`<g class="${anim&&l.fresh?'shift':''}" style="--from:${-s*33}px"><path d="${seg(l.type,s)}" stroke="${l.color}" stroke-width="4" fill="none" stroke-linecap="round" style="filter:drop-shadow(0 0 5px ${l.color})"/>
+    if(s){let [nx,ny,na]=labelAt(l.type,s);if(l.type==='vert'){ny=Y(8.3);nx=X(4+s)+(s>0?6:-6);na=s>0?'start':'end'}h+=`<g class="${anim&&l.fresh?'shift':''}" style="--from:${-s*33}px"><path d="${seg(l.type,s)}" stroke="${l.color}" stroke-width="4" fill="none" stroke-linecap="round" style="filter:drop-shadow(0 0 5px ${l.color})"/>
       <text x="${Math.min(372,nx)}" y="${ny}" text-anchor="${na}" font-size="13" font-weight="800" fill="${l.color}">${esc(l.name)}₂</text></g>`}});
   if(changed&&o.guides!==false)h+=guide(now,2,'#ffd23f');
   if(base)h+=`<circle cx="${X(base.Q)}" cy="${Y(base.P)}" r="6" fill="${changed?dim:'#ffd23f'}"/>`;
@@ -118,7 +118,7 @@ function answer(i){
   const q=G.steps[G.st.i],ok=i===q.a;
   document.querySelectorAll('.opt').forEach(b=>{b.disabled=true;const k=+b.dataset.i;if(k===q.a)b.classList.add('ok');else if(k===i)b.classList.add('no')});
   G.st.marks[G.st.i]=ok?1:0;G.st.picks[G.st.i]=i;G.total++;
-  if(ok){G.right++;G.streak++;G.score+=100+(G.streak>=3?50:0)}else{G.streak=0;G.missed.push({m:U.name(G.r),t:q.t,a:q.o[q.a]})}
+  if(ok){G.right++;G.streak++;G.score+=100+(G.streak>=3?50:0)}else{G.streak=0;G.missed.push({m:U.name(G.r),t:q.review||q.t,a:q.o[q.a]})}
   const last=G.st.i===G.steps.length-1;if(last)G.st.done=true;
   paint(true);hud();
   const fb=`<div class="fb ${ok?'ok':'no'}"><b>${ok?(G.streak>=3?'CORRECT! STREAK BONUS +50':'CORRECT! +100'):'NOT QUITE'}</b>${esc(q.x)}</div>`;
@@ -129,7 +129,7 @@ function answer(i){
 }
 function next(){G.lock=false;if(G.st.i<G.steps.length-1){G.st.i++;paint(false);ask();return}G.ri++;if(G.ri<10)round();else finish()}
 function timeUp(){
-  for(let k=0;k<G.steps.length;k++)if(G.st.marks[k]==null){G.st.marks[k]=0;G.total++;G.missed.push({m:U.name(G.r),t:'Ran out of time: '+G.steps[k].t,a:G.steps[k].o[G.steps[k].a]})}
+  for(let k=0;k<G.steps.length;k++)if(G.st.marks[k]==null){G.st.marks[k]=0;G.total++;G.missed.push({m:U.name(G.r),t:'Ran out of time: '+(G.steps[k].review||G.steps[k].t),a:G.steps[k].o[G.steps[k].a]})}
   G.streak=0;G.st.done=true;G.st.i=G.steps.length-1;G.lock=true;paint(true);hud();
   document.querySelectorAll('.opt').forEach(b=>b.disabled=true);
   const x=U.wrapUp?U.wrapUp(G.r,G.steps):G.steps.map(s=>s.x).join(' ');
