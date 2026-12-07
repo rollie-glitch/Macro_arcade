@@ -81,14 +81,14 @@ Arcade.boot({
    const s=shuffle([...pick(AD,4,rand),...pick(SR,3,rand),...pick(LR,1,rand)],rand);
    return[s[0],s[1],s[2],s[3],pick(DBL,1,rand)[0],s[4],s[5],s[6],s[7],pick(MULT,1,rand)[0]];
  },
- ticket:r=>r.boss==='dbl'?`<h3>Double trouble<span class="boss">DOUBLE SHIFT</span></h3>${r.hs.map((h,i)=>`<p class="news"><span>${i?'AND':'NEWS'}</span>${esc(h)}</p>`).join('')}<p class="mk">The graph shows the <b>whole economy</b> (AD-AS model). Two shocks hit at once.</p>`
+ ticket:r=>r.boss==='dbl'?`<h3>Double trouble<span class="boss">DOUBLE SHIFT</span></h3>${r.hs.map((h,i)=>`<p class="news"><span>HEADLINE ${i+1}</span>${esc(h)}</p>`).join('')}<p class="mk">The graph shows the <b>whole economy</b> (AD-AS model). Two shocks hit at once.</p>`
    :r.boss==='mult'?`<h3>Multiplier madness<span class="boss">MULTIPLIER</span></h3><p class="news"><span>NEWS</span>${esc(r.h)}</p><p class="mk">The graph shows the <b>whole economy</b> (AD-AS model). Assume no crowding out and constant prices for the multiplier math.</p>`
    :`<h3>Breaking economic news</h3><p class="news"><span>NEWS</span>${esc(r.h)}</p><p class="mk">The graph shows the <b>whole economy</b> (AD-AS model), starting in long-run equilibrium at full employment.</p>`,
  steps(r,rand){
    if(r.boss==='dbl'){const both=k=>{const a=r.pair.map(([s,d])=>eff(s,d)[k]),net=a[0]+a[1],nm=k?'real GDP':'the price level';
        return{t:`Both shifts together: what happens to ${nm}?`,o:['It rises','It falls','Can\'t tell (indeterminate)'],a:net>0?0:net<0?1:2,
          x:`${r.pair.map(([s,d])=>`${shLabel(s,d)} → ${nm} ${eff(s,d)[k]>0?'up':'down'}`).join('; ')}. ${net===0?'The shifts pull opposite ways, so it depends on which shift is larger: indeterminate.':'Both push the same way, so the direction is certain.'}`}};
-     return[0,1].map(i=>shiftStep(...r.pair[i],`Headline ${i+1}: which curve shifts, and which way?`,`${shLabel(...r.pair[i])}: "${r.hs[i]}"`)).concat([both(0),both(1)])}
+     return[0,1].map(i=>shiftStep(...r.pair[i],`Headline ${i+1} only: "${r.hs[i]}" Which curve does this shift, and which way?`,`${shLabel(...r.pair[i])}: "${r.hs[i]}"`)).concat([both(0),both(1)])}
    if(r.boss==='mult'){
      const sm=1/(1-r.m),tm=r.m/(1-r.m),mult=r.k==='G'?sm:tm,chg=Math.abs(r.amt)*mult*r.d;
      const nice=v=>String(+v.toFixed(2));

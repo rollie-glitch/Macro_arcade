@@ -187,7 +187,7 @@ function crisis(boss){
   F.R=scen(boss);F.crisis++;save();
   const R=F.R;F.steps=Market.steps(R,mulberry(S.seed+S.pi*31+S.bi*17+S.ch));F.st={i:0,marks:[],picks:[],done:false,anim:false};
   $('ticket').innerHTML=`<span class="crisis">${F.crisis>1?`THE ${esc(F.en.name.toUpperCase())} IS STILL STANDING · NEW MARKET CRISIS`:'MARKET CRISIS'}</span><h3>${esc(R.m)}</h3>`+
-    (R.boss?R.hs.map((h,i)=>`<p class="news"><span>${i?'AND':'NEWS'}</span>${esc(h)}</p>`).join(''):`<p class="news"><span>NEWS</span>${esc(R.h)}</p>`)+
+    (R.boss?R.hs.map((h,i)=>`<p class="news"><span>HEADLINE ${i+1}</span>${esc(h)}</p>`).join(''):`<p class="news"><span>NEWS</span>${esc(R.h)}</p>`)+
     `<p class="mk">The graph shows the <b>market for ${esc(Market.mk(R))}</b> in Rustwater. Read it right to land your attack.</p>`;
   paint();ask();
 }

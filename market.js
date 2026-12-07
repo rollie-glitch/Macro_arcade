@@ -25,7 +25,7 @@ function steps(r,rand){
     return{t:k==='P'?`Both shifts together: what happens to the equilibrium price of ${m}?`:`Both shifts together: what happens to the equilibrium quantity of ${m}?`,
       o:['It rises','It falls','Can\'t tell (indeterminate)'],a:net>0?0:net<0?1:2,
       x:`${parts}. ${net===0?'The shifts pull in opposite directions, so the answer depends on which shift is bigger: indeterminate.':'Both shifts push the same way, so the direction is certain.'}`}};
-  return[0,1].map(i=>sh(r.sh[i][0],r.sh[i][1],`Headline ${i+1}: in the market for ${m}, which curve shifts, and which way?`,`${label(...r.sh[i])}: "${r.hs[i]}"`)).concat([both('P'),both('Q')]);
+  return[0,1].map(i=>sh(r.sh[i][0],r.sh[i][1],`Headline ${i+1} only: "${r.hs[i]}" In the market for ${m}, which curve does this shift, and which way?`,`${label(...r.sh[i])}: "${r.hs[i]}"`)).concat([both('P'),both('Q')]);
 }
 
 function visual(r,st){
