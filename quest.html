@@ -56,6 +56,7 @@ body{--neon:#a3ff3c}
 .win{background:#0f3d2c;border:2px solid var(--ok);border-radius:12px;padding:14px;animation:rise .35s both}
 .win b{font-family:var(--px);font-size:12px;color:var(--ok);display:block;margin-bottom:8px;line-height:1.6}
 .warn{color:var(--soft);font-size:14px;margin-top:14px}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0}
 .stats div{background:#05031a;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
 .stats small{display:block;font-family:var(--px);font-size:9px;color:var(--soft);margin-bottom:8px}.stats span{font-family:var(--px);font-size:18px;color:var(--gold)}
@@ -114,12 +115,12 @@ const E1=[
  {id:'rat',name:'Rad Rat',bg:'ruins',hp:4,ac:10,dmg:1,taunt:'Skreeeee! (It is eating your grain.)',lore:'Something the size of a dog is chewing through the market\'s grain sacks.',fall:'The rat scurries back into the sewers, glowing faintly.'},
  {id:'golem',name:'Scrap Golem',bg:'junkyard',hp:4,ac:11,dmg:1,taunt:'SCRAP. IS. MINE.',lore:'The junkyard has woken up and decided it doesn\'t like scavengers.',fall:'The golem rattles apart into a very useful pile of parts.'},
  {id:'vulture',name:'Mutant Vulture',bg:'desert',hp:4,ac:11,dmg:1,taunt:'Kraaa! (It wants your supply wagon.)',lore:'A two-headed vulture circles the supply wagons.',fall:'The vulture flaps off toward the horizon, squawking at both of its heads.'},
- {id:'baron',name:'The Scrap Baron',bg:'arena',hp:4,ac:12,dmg:2,boss:1,taunt:'No goods enter Rustwater without MY say-so.',lore:'The warlord who controls the eastern road has blockaded the town.',fall:'The Scrap Baron\'s blockade crumbles, and so does his reputation.'},
+ {id:'baron',name:'The Scrap Baron',bg:'arena',hp:8,ac:12,dmg:2,boss:1,taunt:'No goods enter Rustwater without MY say-so.',lore:'The warlord who controls the eastern road has blockaded the town.',fall:'The Scrap Baron\'s blockade crumbles, and so does his reputation.'},
  {id:'gouger',name:'The Price Gouger',bg:'market',hp:4,ac:11,dmg:1,taunt:'Water? Sure. That\'ll be your boots, your cart, and your dignity.',lore:'A slick trader is charging desperate settlers ten times the going rate.',fall:'With fair prices back, the Gouger\'s customers vanish, and so does he.'},
  {id:'wurm',name:'Sand Wurm',bg:'desert',hp:4,ac:11,dmg:1,taunt:'(The ground rumbles hungrily.)',lore:'A caravan route vanishes into a churning hole in the sand.',fall:'The wurm sinks back beneath the dunes. The caravan route is open.'},
  {id:'hound',name:'Rust Hound',bg:'junkyard',hp:4,ac:11,dmg:1,taunt:'GRRR-ZZT. INTRUDER. INTRUDER.',lore:'An old security robot still guards the warehouse full of supplies.',fall:'The hound powers down with a sad little beep. The warehouse is yours.'},
  {id:'hoarder',name:'The Hoarder',bg:'ruins',hp:4,ac:12,dmg:1,taunt:'Mine. All of it. Mine. Prices will only go up, you know.',lore:'Someone has been buying up every sack of salt in town and sitting on it.',fall:'The Hoarder\'s stash spills back onto the market. Salt is affordable again.'},
- {id:'king',name:'The Hoard King',bg:'arena',hp:4,ac:13,dmg:2,boss:1,taunt:'Control the supply, control the town. Bow, little trader.',lore:'The ruler of every hoarder in the wastes has come to corner Rustwater\'s market.',fall:'The Hoard King\'s throne of coins collapses. Rustwater\'s market is free.'}
+ {id:'king',name:'The Hoard King',bg:'arena',hp:8,ac:13,dmg:2,boss:1,taunt:'Control the supply, control the town. Bow, little trader.',lore:'The ruler of every hoarder in the wastes has come to corner Rustwater\'s market.',fall:'The Hoard King\'s throne of coins collapses. Rustwater\'s market is free.'}
 ];
 const CHAPTERS=[
  {n:1,title:'The Rustwater Market',unit:'Unit 1: Basic economic concepts',enemies:E1,pool:C1,bossPool:C1B,
@@ -168,7 +169,7 @@ function intro(){
   root().innerHTML=`<section class="story">${banner('ruins',['raider','rat','golem','vulture','baron'])}<span class="kick">CHAPTER ${ch.n} · ${esc(ch.unit.toUpperCase())}</span><h2>${esc(ch.title.toUpperCase())}</h2>${ch.intro.map(p=>`<p>${p}</p>`).join('')}
    <ol class="rules"><li><b>Every question is an attack.</b> Answer right and you attack <b style="color:var(--ok)">with advantage</b>: roll two d20 and keep the higher. Answer wrong and you attack <b style="color:var(--bad)">with disadvantage</b>: keep the lower.</li>
    <li>Every enemy has <b>4 health bars</b>, one for each question in a market crisis. Beat the enemy's armor (AC) to knock off a bar. A natural 20 also restores 1 of your health.</li><li>Miss, and the enemy strikes back. If it's still standing after the crisis, a new crisis begins and the fight goes on.</li>
-   <li>If your health hits zero, the settlers drag you back to camp and patch you up, at the cost of some scrap. Then you go back in.</li></ol>
+   <li><b>Health never comes back on its own.</b> Bosses have 8 health bars and hit harder.</li><li>If your health hits zero, you retreat to Rustwater and <b>lose two enemies of progress</b>. In town, spend scrap to heal (${HEAL} scrap per heart). Out of scrap? Answer market questions for the stall owners to earn more.</li></ol>
    <div class="row"><button class="btn" id="go">Enter Rustwater</button></div></section>`;
 }
 
@@ -200,7 +201,9 @@ function answer(i){
   document.querySelectorAll('.opt').forEach(b=>{b.disabled=true;const k=+b.dataset.i;if(k===q.a)b.classList.add('ok');else if(k===i)b.classList.add('no')});
   F.st.marks[F.st.i]=ok?1:0;F.st.picks[F.st.i]=i;S.total++;if(ok)S.right++;
   if(F.st.i===F.steps.length-1)F.st.done=true;paint(true);
-  $('fbx').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'CORRECT: ATTACK WITH ADVANTAGE':'NOT QUITE: ATTACK WITH DISADVANTAGE'}</b>${esc(q.x)}</div><div id="rl"></div>`;
+  $('fbx').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${F.job?(ok?'CORRECT':'NOT QUITE'):(ok?'CORRECT: ATTACK WITH ADVANTAGE':'NOT QUITE: ATTACK WITH DISADVANTAGE')}</b>${esc(q.x)}</div><div id="rl"></div>`;
+  if(F.job){if(ok)S.scrap+=HEAL;save();$('hud').outerHTML=hud();const last=F.st.i===F.steps.length-1;
+    $('fbx').insertAdjacentHTML('beforeend',`<p class="rollline">${ok?`<b style="color:var(--ok)">+${HEAL} scrap</b> from the stall owner.`:'No pay for that one.'} You have ${S.scrap} scrap.</p><div class="row"><button class="btn" id="${last?'jobDone':'jobNext'}">${last?'Back to the healer':'Next question'}</button></div>`);return}
   $('taunt').classList.add('hide');
   attack(ok);
 }
@@ -217,27 +220,50 @@ function attack(ok){
     else{S.hp-=back;F.taken+=back;foe.classList.remove('lunge');void foe.offsetWidth;foe.classList.add('lunge');const a=$('arena');a.classList.remove('flash');void a.offsetWidth;a.classList.add('flash');
       pop.style.color='var(--bad)';pop.textContent=`MISS! YOU TAKE ${back}`}
     pop.classList.add('go');
-    let collapsed=false;if(S.hp<=0){collapsed=true;S.hp=5;const l=Math.min(S.scrap,10);S.scrap-=l;F.collapseLoss=l}
+    let collapsed=false;if(S.hp<=0){collapsed=true;S.hp=0;F.from=S.enc;S.enc=Math.max(0,S.enc-2);S.phase='town'}
     save();$('hud').outerHTML=hud();
-    const dead=F.hp<=0;
-    $('rl').innerHTML=`<p class="rollline">Rolled ${d[0]} and ${d[1]}, kept <b>${keep}</b> vs. AC ${en.ac}: ${hit?`<b style="color:var(--ok)">hit</b>${crit?', and a natural 20 restores 1 health':''}`:`<b style="color:var(--bad)">miss</b>, and the ${esc(en.name)} hits you for ${back}`}.${collapsed?` <b style="color:var(--bad)">You collapse!</b> The settlers drag you back to camp and patch you up (back to 5 health${F.collapseLoss?`, −${F.collapseLoss} scrap`:''}).`:''}</p>
-      <div class="row"><button class="btn" id="${dead?'victory':'nextQ'}">${dead?'Claim victory':'Keep fighting'}</button></div>`;
-    $(dead?'victory':'nextQ').focus({preventScroll:true});
+    const dead=F.hp<=0&&!collapsed;
+    $('rl').innerHTML=`<p class="rollline">Rolled ${d[0]} and ${d[1]}, kept <b>${keep}</b> vs. AC ${en.ac}: ${hit?`<b style="color:var(--ok)">hit</b>${crit?', and a natural 20 restores 1 health':''}`:`<b style="color:var(--bad)">miss</b>, and the ${esc(en.name)} hits you for ${back}`}.${collapsed?` <b style="color:var(--bad)">You're out of health!</b> You retreat to Rustwater to recover, and the wasteland reclaims some ground: you'll restart from enemy ${S.enc+1}.`:''}</p>
+      <div class="row"><button class="btn" id="${collapsed?'toTown':dead?'victory':'nextQ'}">${collapsed?'Retreat to town':dead?'Claim victory':'Keep fighting'}</button></div>`;
+    $(collapsed?'toTown':dead?'victory':'nextQ').focus({preventScroll:true});
   };
   if(reduce)done();else{let t=0;const iv=setInterval(()=>{d.forEach((_,i)=>{const el=$('dd'+i);if(el)el.textContent=d20()});if(++t>9){clearInterval(iv);done()}},70)}
 }
 function nextQ(){F.lock=false;$('dice').innerHTML='';if(F.st.i<F.steps.length-1){F.st.i++;paint(false);ask()}else crisis(false)}
 function victory(){
   const en=F.en,boss=!!en.boss;
-  const loot={scrap:boss?25:ri(6,12),settlers:boss?Math.max(4,14-2*F.taken):Math.max(1,6-F.taken),heal:boss?10-S.hp:Math.min(2,10-S.hp)};
-  S.scrap+=loot.scrap;S.settlers+=loot.settlers;S.hp+=loot.heal;S.enc++;save();
+  const loot={scrap:boss?25:ri(6,12),settlers:boss?Math.max(4,14-2*F.taken):Math.max(1,6-F.taken)};
+  S.scrap+=loot.scrap;S.settlers+=loot.settlers;S.enc++;save();
   $('foe').classList.add('dead');$('dice').innerHTML='';$('hud').outerHTML=hud();
   const last=S.enc>=10;
   $('qbox').innerHTML=`<div class="win"><b>${esc(en.name.toUpperCase())} DEFEATED!</b>${esc(en.fall)}
-    <div class="loot"><span>+${loot.scrap} scrap</span><span>+${loot.settlers} settlers join Rustwater${F.taken?` (fewer because you took ${F.taken} damage)`:' (flawless!)'}</span>${loot.heal?`<span>+${loot.heal} health${boss?' (full heal)':''}</span>`:''}</div></div>
+    <div class="loot"><span>+${loot.scrap} scrap</span><span>+${loot.settlers} settlers join Rustwater${F.taken?` (fewer because you took ${F.taken} damage)`:' (flawless!)'}</span></div><p class="rollline">Health doesn't come back on its own out here. You have ${S.hp}/10. Spend scrap in Rustwater to heal if you're sent back.</p></div>
     <div class="row"><button class="btn" id="afterWin">${last?'Finish the chapter':'Onward →'}</button></div>`;
   $('afterWin').focus({preventScroll:true});
 }
+const HEAL=3;
+function town(){
+  S.phase='town';let note='';
+  if(S.hp===0&&S.scrap<HEAL)note='You can\'t afford the healer yet. Work a market job to earn scrap.';
+  save();const full=10-S.hp,cost=full*HEAL;
+  root().innerHTML=hud()+`<section class="story">${banner('market',[])}<span class="kick">RUSTWATER · SAFE IN TOWN</span><h2>PATCH UP AND HEAD BACK OUT</h2>
+   <p>You limp back through the gates. The settlers have a healer, but out here nothing is free: <b>${HEAL} scrap per heart</b>. Short on scrap? The stall owners pay <b>${HEAL} scrap for every question you answer right</b> about their markets.</p>
+   ${note?`<p class="meta">${note}</p>`:''}
+   <div class="stats"><div><small>HEALTH</small><span>${S.hp}/10</span></div><div><small>SCRAP</small><span>${S.scrap}</span></div><div><small>NEXT ENEMY</small><span>${S.enc+1}/10</span></div></div>
+   <div class="row"><button class="btn alt" id="job">Work a market job (+${HEAL} scrap per right answer)</button></div>
+   <div class="row"><button class="btn ghost" id="buy1" ${S.hp>=10||S.scrap<HEAL?'disabled':''}>+1 health (${HEAL} scrap)</button>
+    <button class="btn ghost" id="buyAll" ${S.hp>=10||S.scrap<cost?'disabled':''}>Full heal (${cost} scrap)</button>
+    <button class="btn" id="leaveTown" ${S.hp<1?'disabled':''}>Head back out →</button></div>
+   <p class="warn">Next up: ${esc(chapter().enemies[S.enc].name)}${chapter().enemies[S.enc].boss?' (boss)':''}.</p></section>`;
+}
+function job(){
+  F={job:true,lock:false};const R=scen(false);save();F.R=R;F.steps=Market.steps(R,mulberry(S.seed+S.pi*31+S.ch));F.st={i:0,marks:[],picks:[],done:false,anim:false};
+  root().innerHTML=hud()+`<div class="play"><div><div class="ticket"><span class="crisis">MARKET JOB · ${HEAL} SCRAP PER RIGHT ANSWER</span><h3>${esc(R.m)}</h3><p class="news"><span>NEWS</span>${esc(R.h)}</p>
+    <p class="mk">A stall owner needs help reading the <b>market for ${esc(Market.mk(R))}</b>. No fighting here, just economics.</p></div>
+    <div class="crt"><div id="vis"></div><div class="cap" id="cap"></div></div></div><div class="q" id="qbox"></div></div>`;
+  paint();ask();window.scrollTo(0,0);
+}
+function buy(n){n=Math.min(n,10-S.hp,Math.floor(S.scrap/HEAL));if(n<1)return;S.hp+=n;S.scrap-=n*HEAL;save();town()}
 function chapterEnd(){
   S.phase='end';save();const ch=chapter(),st=S.start||{right:0,total:0};
   const tier=S.settlers<30?'a scrappy camp':S.settlers<55?'a busy outpost':'a thriving market town';
@@ -253,12 +279,12 @@ function chapterEnd(){
 function comingSoon(){root().innerHTML=`<section class="story"><h2>TO BE CONTINUED</h2><p>Chapter ${S.ch} is still being written. Your progress is saved, and you'll pick up right here when it's ready.</p><div class="row"><button class="btn ghost" id="replayPrev">Replay Chapter ${S.ch-1}</button></div></section>`}
 function replay(){const st=S.start;if(st){Object.assign(S,{hp:st.hp,scrap:st.scrap,settlers:st.settlers,right:st.right,total:st.total})}S.enc=0;save();intro()}
 function resume(){S=load();if(!S){title();return}
-  if(S.phase==='end'||S.enc>=10)chapterEnd();else if(S.phase==='fight')fight();else intro()}
+  if(S.phase==='end'||S.enc>=10)chapterEnd();else if(S.phase==='town')town();else if(S.phase==='fight')fight();else intro()}
 
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const id=t.id;
   if(t.classList.contains('opt'))answer(+t.dataset.i);
   else if(id==='begin')begin();else if(id==='cont')resume();else if(id==='newg')confirmNew();else if(id==='back')title();
-  else if(id==='go')fight();else if(id==='nextQ')nextQ();else if(id==='victory')victory();
+  else if(id==='go'||id==='leaveTown')fight();else if(id==='toTown'||id==='jobDone')town();else if(id==='job')job();else if(id==='jobNext'){F.lock=false;F.st.i++;paint(false);ask()}else if(id==='buy1')buy(1);else if(id==='buyAll')buy(10-S.hp);else if(id==='nextQ')nextQ();else if(id==='victory')victory();
   else if(id==='afterWin'){S.enc>=10?chapterEnd():fight()}
   else if(id==='nextCh'){S.ch++;S.enc=0;save();intro()}else if(id==='replay')replay();
   else if(id==='replayPrev'){S.ch--;S.phase='end';save();replay()}});
