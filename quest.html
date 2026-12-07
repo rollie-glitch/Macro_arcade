@@ -81,6 +81,8 @@ const KEY='long-rebuild-v2';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const d20=()=>1+Math.floor(Math.random()*20);
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+/* ---------- scrap economy: tune difficulty here ---------- */
+const ECON={startScrap:8,healCost:4,jobPay:2,enemyLoot:[2,4],bossLoot:10};
 
 /* ---------- Chapter 1: market scenarios (the questions) ---------- */
 const C1=[
@@ -138,7 +140,7 @@ const CHAPTERS=[
 let S=null,F=null;
 const load=()=>{try{const v=JSON.parse(store.get(KEY)||'null');return v&&v.v===2?v:null}catch(e){return null}};
 const save=()=>store.set(KEY,JSON.stringify(S));
-const fresh=name=>({v:2,name,hp:10,scrap:20,settlers:5,ch:1,enc:0,seed:Math.floor(Math.random()*1e9),pi:0,bi:0,phase:'intro',right:0,total:0,start:null});
+const fresh=name=>({v:2,name,hp:10,scrap:ECON.startScrap,settlers:5,ch:1,enc:0,seed:Math.floor(Math.random()*1e9),pi:0,bi:0,phase:'intro',right:0,total:0,start:null});
 const chapter=()=>CHAPTERS[S.ch-1];
 const scen=(boss)=>{const ch=chapter(),list=boss?ch.bossPool:ch.pool,k=boss?'bi':'pi';const order=shuffle(list,mulberry(S.seed+(boss?99:0)+S.ch*7919));const r=order[S[k]%order.length];S[k]++;return r};
 
@@ -202,8 +204,8 @@ function answer(i){
   F.st.marks[F.st.i]=ok?1:0;F.st.picks[F.st.i]=i;S.total++;if(ok)S.right++;
   if(F.st.i===F.steps.length-1)F.st.done=true;paint(true);
   $('fbx').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${F.job?(ok?'CORRECT':'NOT QUITE'):(ok?'CORRECT: ATTACK WITH ADVANTAGE':'NOT QUITE: ATTACK WITH DISADVANTAGE')}</b>${esc(q.x)}</div><div id="rl"></div>`;
-  if(F.job){if(ok)S.scrap+=HEAL;save();$('hud').outerHTML=hud();const last=F.st.i===F.steps.length-1;
-    $('fbx').insertAdjacentHTML('beforeend',`<p class="rollline">${ok?`<b style="color:var(--ok)">+${HEAL} scrap</b> from the stall owner.`:'No pay for that one.'} You have ${S.scrap} scrap.</p><div class="row"><button class="btn" id="${last?'jobDone':'jobNext'}">${last?'Back to the healer':'Next question'}</button></div>`);return}
+  if(F.job){if(ok)S.scrap+=PAY;save();$('hud').outerHTML=hud();const last=F.st.i===F.steps.length-1;
+    $('fbx').insertAdjacentHTML('beforeend',`<p class="rollline">${ok?`<b style="color:var(--ok)">+${PAY} scrap</b> from the stall owner.`:'No pay for that one.'} You have ${S.scrap} scrap.</p><div class="row"><button class="btn" id="${last?'jobDone':'jobNext'}">${last?'Back to the healer':'Next question'}</button></div>`);return}
   $('taunt').classList.add('hide');
   attack(ok);
 }
@@ -232,7 +234,7 @@ function attack(ok){
 function nextQ(){F.lock=false;$('dice').innerHTML='';if(F.st.i<F.steps.length-1){F.st.i++;paint(false);ask()}else crisis(false)}
 function victory(){
   const en=F.en,boss=!!en.boss;
-  const loot={scrap:boss?25:ri(6,12),settlers:boss?Math.max(4,14-2*F.taken):Math.max(1,6-F.taken)};
+  const loot={scrap:boss?ECON.bossLoot:ri(...ECON.enemyLoot),settlers:boss?Math.max(4,14-2*F.taken):Math.max(1,6-F.taken)};
   S.scrap+=loot.scrap;S.settlers+=loot.settlers;S.enc++;save();
   $('foe').classList.add('dead');$('dice').innerHTML='';$('hud').outerHTML=hud();
   const last=S.enc>=10;
@@ -241,16 +243,16 @@ function victory(){
     <div class="row"><button class="btn" id="afterWin">${last?'Finish the chapter':'Onward →'}</button></div>`;
   $('afterWin').focus({preventScroll:true});
 }
-const HEAL=3;
+const HEAL=ECON.healCost,PAY=ECON.jobPay;
 function town(){
   S.phase='town';let note='';
   if(S.hp===0&&S.scrap<HEAL)note='You can\'t afford the healer yet. Work a market job to earn scrap.';
   save();const full=10-S.hp,cost=full*HEAL;
   root().innerHTML=hud()+`<section class="story">${banner('market',[])}<span class="kick">RUSTWATER · SAFE IN TOWN</span><h2>PATCH UP AND HEAD BACK OUT</h2>
-   <p>You limp back through the gates. The settlers have a healer, but out here nothing is free: <b>${HEAL} scrap per heart</b>. Short on scrap? The stall owners pay <b>${HEAL} scrap for every question you answer right</b> about their markets.</p>
+   <p>You limp back through the gates. The settlers have a healer, but out here nothing is free: <b>${HEAL} scrap per heart</b>. Short on scrap? The stall owners pay <b>${PAY} scrap for every question you answer right</b> about their markets. Scrap is hard to come by in the wastes, so spend it wisely.</p>
    ${note?`<p class="meta">${note}</p>`:''}
    <div class="stats"><div><small>HEALTH</small><span>${S.hp}/10</span></div><div><small>SCRAP</small><span>${S.scrap}</span></div><div><small>NEXT ENEMY</small><span>${S.enc+1}/10</span></div></div>
-   <div class="row"><button class="btn alt" id="job">Work a market job (+${HEAL} scrap per right answer)</button></div>
+   <div class="row"><button class="btn alt" id="job">Work a market job (+${PAY} scrap per right answer)</button></div>
    <div class="row"><button class="btn ghost" id="buy1" ${S.hp>=10||S.scrap<HEAL?'disabled':''}>+1 health (${HEAL} scrap)</button>
     <button class="btn ghost" id="buyAll" ${S.hp>=10||S.scrap<cost?'disabled':''}>Full heal (${cost} scrap)</button>
     <button class="btn" id="leaveTown" ${S.hp<1?'disabled':''}>Head back out →</button></div>
@@ -258,7 +260,7 @@ function town(){
 }
 function job(){
   F={job:true,lock:false};const R=scen(false);save();F.R=R;F.steps=Market.steps(R,mulberry(S.seed+S.pi*31+S.ch));F.st={i:0,marks:[],picks:[],done:false,anim:false};
-  root().innerHTML=hud()+`<div class="play"><div><div class="ticket"><span class="crisis">MARKET JOB · ${HEAL} SCRAP PER RIGHT ANSWER</span><h3>${esc(R.m)}</h3><p class="news"><span>NEWS</span>${esc(R.h)}</p>
+  root().innerHTML=hud()+`<div class="play"><div><div class="ticket"><span class="crisis">MARKET JOB · ${PAY} SCRAP PER RIGHT ANSWER</span><h3>${esc(R.m)}</h3><p class="news"><span>NEWS</span>${esc(R.h)}</p>
     <p class="mk">A stall owner needs help reading the <b>market for ${esc(Market.mk(R))}</b>. No fighting here, just economics.</p></div>
     <div class="crt"><div id="vis"></div><div class="cap" id="cap"></div></div></div><div class="q" id="qbox"></div></div>`;
   paint();ask();window.scrollTo(0,0);
