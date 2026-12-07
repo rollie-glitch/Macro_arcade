@@ -68,6 +68,7 @@ function shell(){
   <main class="wrap">
    <section class="setup" id="setup"><h2>UNIT ${U.n}: ${esc(U.title.toUpperCase())}</h2><p class="lede">${U.lede}</p>
     <div class="modes">
+     ${window.Battle?`<div class="mode" style="border-color:#a3ff3c;box-shadow:0 0 18px #a3ff3c44"><h3 style="color:#a3ff3c">BATTLE MODE</h3><p>Chapter ${U.n} of The Long Rebuild. Fight 10 wasteland enemies with your answers: combos, items, random events, and badges. Your survivor carries across every machine.</p><button class="btn" id="goB" style="background:#a3ff3c;box-shadow:0 5px 0 #5f9a1f">Enter battle</button></div>`:''}
      <div class="mode"><h3>PRACTICE</h3><p>10 rounds, no clock. An explanation after every answer. Beat your personal best.</p><button class="btn" id="goP">Press start</button><small class="meta" id="best"></small></div>
      <div class="mode"><h3>CLASS CHALLENGE</h3><p>Everyone with the same set code gets the same 10 rounds on a timer. Finish to get a check code to turn in with your score.</p>
       <div class="grid2"><div><label for="cName">Your name</label><input id="cName" autocomplete="off" maxlength="40"></div><div><label for="cSet">Set code from your teacher</label><input id="cSet" autocomplete="off" maxlength="12" placeholder="e.g. DEC7"></div></div>
@@ -151,12 +152,13 @@ function menu(){clearInterval(tick);$('setup').classList.remove('hide');$('arena
 
 function boot(unit){
   U=unit;shell();
-  document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  document.addEventListener('click',e=>{if(window.BATTLE_ACTIVE)return;const t=e.target.closest('button');if(!t)return;
+    if(t.id==='goB'){clearInterval(tick);Battle.mount(document.querySelector('main'),U.n,{exitLabel:'Back to the machine menu',onExit:()=>location.reload()});return}
     if(t.id==='goP')start('p');else if(t.id==='goC')start('c');else if(t.classList.contains('opt'))answer(+t.dataset.i);
     else if(t.id==='nextBtn')next();else if(t.id==='again')start(G.mode);else if(t.id==='toMenu')menu();
     else if(t.id==='copyRes'){const done=()=>$('copied').textContent='Copied. Paste it where your teacher asked.';
       try{navigator.clipboard.writeText(G.result).then(done).catch(()=>$('copied').textContent=G.result)}catch(err){$('copied').textContent=G.result}}});
-  document.addEventListener('keydown',e=>{if(!G||$('arena').classList.contains('hide'))return;
+  document.addEventListener('keydown',e=>{if(window.BATTLE_ACTIVE||!G||$('arena').classList.contains('hide'))return;
     const n=+e.key;if(n>=1&&n<=9){const b=document.querySelector(`.opt[data-i="${n-1}"]`);if(b&&!b.disabled)answer(n-1)}
     else if(e.key==='Enter'){const nb=$('nextBtn');if(nb&&document.activeElement!==nb){e.preventDefault();nb.click()}}});
 }
