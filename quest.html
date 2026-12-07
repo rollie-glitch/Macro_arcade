@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Long Rebuild | Macro Arcade</title>
+<meta name="claude:search" content="The Long Rebuild is the quest mode of the Macro Arcade, a post-apocalypse adventure for AP Macroeconomics students. Each chapter is one unit: players answer economics questions at trading stalls, and correct answers give advantage on d20 story rolls that win settlers and scrap or cost health. Progress saves on the device.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="arcade.css">
+<style>
+body{--neon:#a3ff3c}
+.story{background:var(--panel);border:3px solid var(--neon);border-radius:22px;padding:clamp(20px,3.5vw,36px);box-shadow:0 0 0 6px var(--bg2),0 0 34px #a3ff3c44;max-width:780px;margin:0 auto}
+.story h2{font-family:var(--px);font-size:clamp(16px,2.8vw,24px);line-height:1.5;color:var(--neon);text-shadow:0 0 10px #a3ff3c99}
+.story .kick{font-family:var(--px);font-size:10px;color:var(--soft);display:block;margin-bottom:10px;line-height:1.6}
+.story p{font-size:18px;max-width:62ch}
+.story .row{margin-top:20px}
+.scene{position:relative;height:120px;margin:18px 0 6px;border-radius:14px;overflow:hidden;background:linear-gradient(#2b1640,#7a3b2e 70%,#c4692f);border:2px solid var(--line)}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.hearts{letter-spacing:2px;color:var(--bad);font-size:15px;white-space:nowrap}
+.hearts .e{color:#4a3d7a}
+.place{font-family:var(--px);font-size:10px;color:var(--neon);line-height:1.6}
+.dice{display:flex;gap:16px;justify-content:center;margin:16px 0 10px}
+.die{width:84px;height:84px;border-radius:16px;display:grid;place-items:center;font-family:var(--px);font-size:26px;background:#f3f1ff;color:#1a1033;box-shadow:0 6px 0 #9d97c9;position:relative}
+.die small{position:absolute;bottom:6px;font-size:7px;color:#6a6390}
+.die.keep{background:var(--neon);box-shadow:0 6px 0 #5f9a1f,0 0 22px #a3ff3caa}
+.die.drop{opacity:.35;text-decoration:line-through}
+.die.roll{animation:shake .12s infinite}
+@keyframes shake{0%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}100%{transform:rotate(-6deg)}}
+.mode{text-align:center;font-weight:700;margin:4px 0}
+.mode b{font-family:var(--px);font-size:11px;display:block;margin-bottom:6px;line-height:1.6}
+.mode.adv b{color:var(--ok)}.mode.dis b{color:var(--bad)}.mode.norm b{color:var(--gold)}
+.dc{text-align:center;color:var(--soft)}
+.result{margin-top:14px;padding:14px;border-radius:12px;text-align:left;animation:rise .35s both}
+.result.win{background:#0f3d2c;border:2px solid var(--ok)}.result.lose{background:#46142a;border:2px solid var(--bad)}
+.result b{font-family:var(--px);font-size:12px;display:block;margin-bottom:8px;line-height:1.6}
+.fx{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.fx span{font-weight:800;font-size:15px;padding:4px 10px;border-radius:8px;background:#0006}
+.warn{color:var(--soft);font-size:14px;margin-top:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:18px 0}
+.stats div{background:#05031a;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stats small{display:block;font-family:var(--px);font-size:9px;color:var(--soft);margin-bottom:8px}
+.stats span{font-family:var(--px);font-size:18px;color:var(--gold)}
+.chlist{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px}
+.chlist li{padding:8px 12px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);color:var(--soft);font-size:15px}
+.chlist li.now{border-color:var(--neon);color:var(--ink)}
+.chlist li.done{color:var(--ok)}
+</style>
+</head>
+<body>
+<header class="marquee"><div class="wrap"><div><div class="logo">THE LONG <span>REBUILD</span></div><p>Macro Arcade · Quest mode</p></div><a class="home-btn" href="index.html">← All machines</a></div></header>
+<main class="wrap" id="root"></main>
+<script src="engine.js"></script>
+<script src="market.js"></script>
+<script>
+{
+const {esc,shuffle,pick,mulberry,store}=Arcade;
+const $=id=>document.getElementById(id);
+const KEY='long-rebuild-v1';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Chapter 1 content ---------- */
+const C1=[
+ ['Clean water','The well house','A brutal heat wave scorches the wasteland for a week.','D',1,'Tastes & preferences','Scorching weather makes everyone want more water. Preferences shift, so demand rises.'],
+ ['Batteries','The tinker\'s shed','Scavengers rebuild an old solar charger that recharges batteries fast and cheap.','S',1,'Technology','Better technology lowers the cost of producing charged batteries, so supply rises.'],
+ ['Canned beans','The east road','Raiders scare off half the traders who used to haul canned beans into town.','S',-1,'Number of sellers','Fewer sellers bring beans to market, so supply falls.'],
+ ['Oil lanterns','The night market','Lamp oil triples in price after the refinery town goes dark.','D',-1,'Price of complements','Lanterns and lamp oil are used together. When oil gets pricier, demand for lanterns falls.'],
+ ['Bicycles','The old parking garage','Horse rentals double in price.','D',1,'Price of substitutes','Horses and bikes are substitutes for getting around. Pricier horses push riders toward bikes, so demand rises.'],
+ ['Bandages','The clinic tent','Fifty refugees arrive in Rustwater looking for a new home.','D',1,'Number of buyers','More people in town means more buyers at every price, so demand rises.'],
+ ['Rope','The ropewalk','A blight ruins the hemp crop, and hemp now costs twice as much.','S',-1,'Input prices','Hemp is the input for rope. Pricier inputs raise production costs, so supply falls.'],
+ ['Rat-on-a-stick','The grill cart','Rustwater\'s first big harvest comes in, and everyone has more to trade.','D',-1,'Income (inferior good)','Rat skewers are an inferior good. When people have more income, they trade up, so demand falls.'],
+ ['Fresh eggs','The chicken coops','The new mill starts paying its workers steady wages.','D',1,'Income (normal good)','Eggs are a normal good. Higher incomes raise demand.'],
+ ['Seed packets','The greenhouse','Rumor says next month\'s seed caravan will charge double.','D',1,'Expectations','Buyers expect higher prices later, so they buy now. Demand today rises.'],
+ ['Scrap iron','The junkyard','Copper wire starts fetching a fortune, so scavengers strip copper instead of hauling iron.','S',-1,'Prices of other goods produced','Scavengers can gather copper or iron. When copper pays more, they supply less iron.'],
+ ['Jugged water','The water council hall','The Water Council taxes sellers 2 scrap on every jug they sell.','S',-1,'Taxes & subsidies','A tax on sellers raises their cost per unit, so supply falls.'],
+ ['Solar panels','The rooftop workshop','The town council pays tinkerers 5 scrap for every solar panel they rebuild.','S',1,'Taxes & subsidies','A subsidy to producers lowers their cost per unit, so supply rises.'],
+ ['Dust goggles','The town square','A traveling storyteller makes dust goggles the hottest look in town.','D',1,'Tastes & preferences','Goggles just got popular. A change in tastes raises demand.'],
+ ['Bread','The old fire station','Three new bakeries open in the old fire station.','S',1,'Number of sellers','More sellers means more bread offered at every price, so supply rises.'],
+ ['Leather boots','Cobbler\'s row','Bootmakers expect leather to be scarce next month, so they hold boots back to sell later.','S',-1,'Expectations','Sellers expect higher prices later, so they sell less today. Supply falls.'],
+ ['Battery radios','The radio shack','A battery glut makes batteries dirt cheap.','D',1,'Price of complements','Radios and batteries go together. Cheaper batteries raise demand for radios.'],
+ ['Candles','The chapel steps','Rustwater gets its power grid running again, and electric light is cheap.','D',-1,'Price of substitutes','Electric light is a substitute for candles. When it gets cheaper, demand for candles falls.']
+].map(r=>({m:r[0],place:r[1],h:r[2],c:r[3],d:r[4],det:r[5],x:r[6]}));
+const C1B=[
+ {m:'Canned food',title:'The Scrap Baron\'s blockade',hs:['The Scrap Baron blocks the eastern road, so fewer traders bring canned food.','Winter is coming, and settlers want to stockpile food.'],sh:[['S',-1],['D',1]],
+  win:'You read the market right and ration fairly. The blockade breaks without a riot, and the Baron\'s men slink away.',lose:'Panic buying turns ugly, and the Baron\'s thugs take advantage of the chaos.'},
+ {m:'Tents',title:'The great migration',hs:['A caravan of 200 settlers arrives needing shelter.','Tinkerers rebuild an old tent-sewing machine.'],sh:[['D',1],['S',1]],
+  win:'Every family has a roof by nightfall. The newcomers decide to stay.',lose:'The camp is chaos. Some families give up and move on, and a tent pole catches you on the head.'},
+ {m:'Water filters',title:'The dust plague',hs:['A new filter design makes filters cheaper to build.','The rains return, so people need fewer filters.'],sh:[['S',1],['D',-1]],
+  win:'You sell off your filter stock before the price bottoms out. The town stays healthy and grateful.',lose:'You\'re stuck with a pile of filters nobody wants, and you catch a nasty cough hauling them around.'},
+ {m:'Fuel',title:'The fuel war',hs:['Raiders seize the refinery.','Settlers switch to bicycles to get around.'],sh:[['S',-1],['D',-1]],
+  win:'You keep fuel flowing to the clinic generator. The raiders find no panic to exploit.',lose:'The raiders catch you on the refinery road. You barely escape.'}
+].map(b=>({...b,boss:1,place:b.title}));
+const WIN=['Trade flows smoothly. Word of your fair dealing spreads down the road.','A grateful trader shakes your hand and promises to bring friends next time.','The stall clears out by sundown. Rustwater feels a little more alive.','A family of drifters decides your market is worth sticking around for.','You strike a deal that leaves everyone smiling.'];
+const LOSE=['A haggling argument turns into a shoving match. You take some bruises.','A sandstorm rips through the stalls before you can close up.','A pickpocket works the crowd while you\'re distracted.','Angry customers storm off, and one of them knocks over your cart.','You misjudge the crowd and spend the night guarding unsold goods in the cold.'];
+const CHAPTERS=[
+ {n:1,title:'The Rustwater Market',unit:'Unit 1: Basic economic concepts',
+  intro:['Twenty years after the Collapse, the town of Rustwater is little more than dust and rumors. You roll in with a handcart of goods and one idea: if the market works again, people will come back.',
+   'Each encounter is a trade at a different stall. Work out what\'s happening in that market, then the dice decide how the story goes. <b>Get the economics right and you roll with advantage.</b>'],
+  build(rand){const s=pick(C1,8,rand),b=pick(C1B,2,rand);return[s[0],s[1],s[2],s[3],b[0],s[4],s[5],s[6],s[7],b[1]]}},
+ {n:2,title:'The Census Office',unit:'Unit 2: Economic indicators'},
+ {n:3,title:'Boom and Bust',unit:'Unit 3: National income and price determination'},
+ {n:4,title:'The First Bank of Rustwater',unit:'Unit 4: The financial sector'},
+ {n:5,title:'The Council\'s Dilemma',unit:'Unit 5: Long-run consequences of policy'},
+ {n:6,title:'Trade Beyond the Wastes',unit:'Unit 6: The open economy'}];
+
+/* ---------- save ---------- */
+let S=null,R=null,E=null;
+const load=()=>{try{const v=JSON.parse(store.get(KEY)||'null');return v&&v.v===1?v:null}catch(e){return null}};
+const save=()=>store.set(KEY,JSON.stringify(S));
+const fresh=name=>({v:1,name,hp:10,scrap:20,settlers:5,ch:1,enc:0,seed:Math.floor(Math.random()*1e9),phase:'intro',right:0,total:0,start:null});
+const chapter=()=>CHAPTERS[S.ch-1];
+const rounds=()=>chapter().build(mulberry(S.seed+S.ch*7919));
+
+/* ---------- scene art ---------- */
+const sceneArt=`<div class="scene"><svg viewBox="0 0 600 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+ <circle cx="470" cy="70" r="34" fill="#ffb347" opacity=".85"/>
+ <path d="M0 95 L40 60 L60 75 L95 40 L130 70 L160 55 L200 85 L600 85 L600 120 L0 120Z" fill="#3b1f35"/>
+ <g fill="#1c1028"><rect x="40" y="62" width="34" height="40"/><rect x="80" y="45" width="22" height="57"/><rect x="108" y="70" width="40" height="32"/><path d="M220 102V70l25-18 25 18v32z"/><rect x="300" y="58" width="16" height="44"/><rect x="320" y="74" width="50" height="28"/><rect x="380" y="50" width="12" height="52"/><path d="M372 50h28l-14-14z"/><rect x="520" y="66" width="44" height="36"/></g>
+ <path d="M0 102 H600 V120 H0Z" fill="#120a1c"/><g fill="#a3ff3c"><rect x="86" y="52" width="4" height="4"/><rect x="326" y="80" width="5" height="5"/><rect x="530" y="74" width="4" height="4"/></g></svg></div>`;
+
+/* ---------- screens ---------- */
+const root=()=>$('root');
+const hearts=hp=>`<span class="hearts" aria-label="${hp} of 10 health">${'♥'.repeat(Math.max(0,hp))}<span class="e">${'♥'.repeat(Math.max(0,10-hp))}</span></span>`;
+function hud(){return`<div class="board"><div class="stat"><small>${esc(S.name.toUpperCase().slice(0,14))}</small>${hearts(S.hp)}</div><div class="stat"><small>SCRAP</small><b class="gold">${S.scrap}</b></div><div class="stat"><small>SETTLERS</small><b>${S.settlers}</b></div><div class="stat"><small>CHAPTER ${S.ch}</small><b>${Math.min(S.enc+1,10)}/10</b></div></div>`}
+
+function title(){
+  const saved=load();
+  root().innerHTML=`<section class="story">${sceneArt}<span class="kick">A WASTELAND ECONOMICS QUEST · 6 CHAPTERS</span><h2>THE LONG REBUILD</h2>
+   <p>The world fell apart. Rebuilding it takes more than muscle: it takes markets, money, and good policy. Each chapter is one AP Macro unit. Your answers load the dice.</p>
+   ${saved?`<p class="meta">Saved game: <b>${esc(saved.name)}</b>, Chapter ${saved.ch}, encounter ${Math.min(saved.enc+1,10)} of 10 · ${saved.settlers} settlers</p>`:''}
+   <div class="grid2" style="margin-top:14px">${saved?'':`<div><label for="nm">Survivor name</label><input id="nm" maxlength="24" autocomplete="off" value="${esc(store.get('arcade-name')||'')}"></div>`}</div>
+   <div class="row">${saved?'<button class="btn" id="cont">Continue quest</button><button class="btn ghost" id="newg">New game</button>':'<button class="btn" id="begin">Start the quest</button>'}</div>
+   <p class="err" id="err"></p>
+   <p class="warn">Progress saves on this device and browser only. Use the same Chromebook (and don't clear browsing data) to keep your quest.</p></section>`;
+}
+function confirmNew(){
+  root().innerHTML=`<section class="story"><h2>START OVER?</h2><p>This erases <b>${esc(load().name)}</b>'s saved quest on this device. It can't be undone.</p>
+   <div class="grid2"><div><label for="nm">New survivor name</label><input id="nm" maxlength="24" autocomplete="off"></div></div>
+   <div class="row"><button class="btn" id="begin">Erase and start over</button><button class="btn ghost" id="back">Keep my save</button></div><p class="err" id="err"></p></section>`;
+}
+function begin(){const nm=($('nm')?.value||'').trim();if(!nm){$('err').textContent='Give your survivor a name first.';return}
+  S=fresh(nm);save();intro()}
+function intro(){
+  const ch=chapter();
+  if(!ch.build){comingSoon();return}
+  S.phase='intro';S.start={hp:S.hp,scrap:S.scrap,settlers:S.settlers,right:S.right,total:S.total};save();
+  root().innerHTML=`<section class="story">${sceneArt}<span class="kick">CHAPTER ${ch.n} · ${esc(ch.unit.toUpperCase())}</span><h2>${esc(ch.title.toUpperCase())}</h2>${ch.intro.map(p=>`<p>${p}</p>`).join('')}
+   <p class="meta">How the dice work: answer an encounter's questions, then roll a d20. Get 3 or 4 right and you roll <b style="color:var(--ok)">with advantage</b> (two dice, keep the higher). Get 2 right and you roll one die. Get 0 or 1 right and you roll <b style="color:var(--bad)">with disadvantage</b> (two dice, keep the lower).</p>
+   <div class="row"><button class="btn" id="go">Enter Rustwater</button></div></section>`;
+}
+function encounter(){
+  S.phase='enc';save();
+  R=rounds()[S.enc];
+  const steps=Market.steps(R,mulberry(S.seed+S.enc*31+S.ch));
+  E={steps,st:{i:0,marks:[],picks:[],done:false,anim:false},lock:false};
+  root().innerHTML=hud()+`<div class="play"><div><div class="ticket"><span class="place">${esc(R.place.toUpperCase())}${R.boss?'<span class="boss">BOSS ENCOUNTER</span>':''}</span>
+    <h3>${esc(R.m)}</h3>${R.boss?R.hs.map((h,i)=>`<p class="news"><span>${i?'AND':'NEWS'}</span>${esc(h)}</p>`).join(''):`<p class="news"><span>NEWS</span>${esc(R.h)}</p>`}
+    <p class="mk">You're trading ${esc(Market.mk(R))}. The graph shows the <b>market for ${esc(Market.mk(R))}</b> in Rustwater.</p></div>
+    <div class="crt"><div id="vis"></div><div class="cap" id="cap"></div></div></div><div class="q" id="qbox"></div></div>`;
+  paint();ask();window.scrollTo(0,0);
+}
+function paint(anim){E.st.anim=!!anim;const v=Market.visual(R,E.st);$('vis').innerHTML=v.html;$('cap').textContent=v.cap||''}
+function ask(){const q=E.steps[E.st.i];
+  $('qbox').innerHTML=`<div class="steps">${E.steps.map((_,i)=>`<i class="${E.st.marks[i]===1?'ok':E.st.marks[i]===0?'no':i===E.st.i?'on':''}"></i>`).join('')}</div><h3 class="rise">${esc(q.t)}</h3>
+   <div class="opts">${q.o.map((o,i)=>`<button class="opt" data-i="${i}"><kbd>${i+1}</kbd><span>${esc(o)}</span></button>`).join('')}</div><div id="fbx"></div>`}
+function answer(i){
+  if(E.lock)return;E.lock=true;const q=E.steps[E.st.i],ok=i===q.a;
+  document.querySelectorAll('.opt').forEach(b=>{b.disabled=true;const k=+b.dataset.i;if(k===q.a)b.classList.add('ok');else if(k===i)b.classList.add('no')});
+  E.st.marks[E.st.i]=ok?1:0;E.st.picks[E.st.i]=i;S.total++;if(ok)S.right++;
+  const last=E.st.i===E.steps.length-1;if(last)E.st.done=true;paint(true);
+  const right=E.st.marks.filter(Boolean).length;
+  $('fbx').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'CORRECT':'NOT QUITE'}</b>${esc(q.x)}</div><div class="row"><button class="btn" id="${last?'toRoll':'nextQ'}">${last?`Roll the dice (${right}/4 right)`:'Continue'}</button></div>`;
+  $(last?'toRoll':'nextQ').focus({preventScroll:true});
+}
+function nextQ(){E.lock=false;E.st.i++;paint(false);ask()}
+
+function roll(){
+  const right=E.st.marks.filter(Boolean).length,mode=right>=3?'adv':right<=1?'dis':'norm',boss=!!R.boss,dc=boss?13:10;
+  const d=[1+Math.floor(Math.random()*20),1+Math.floor(Math.random()*20)];
+  const keep=mode==='adv'?Math.max(...d):mode==='dis'?Math.min(...d):d[0];
+  const keepIdx=mode==='norm'?0:d.indexOf(keep);
+  const ok=keep>=dc,crit=keep===20,fumble=keep===1;
+  const fx=[];let story;
+  if(ok){const s=boss?12:3+Math.floor(Math.random()*4),c=boss?20:5+Math.floor(Math.random()*6),m=crit?2:1;
+    S.settlers+=s*m;S.scrap+=c*m;fx.push(`+${s*m} settlers`,`+${c*m} scrap`);story=boss?R.win:WIN[Math.floor(Math.random()*WIN.length)]}
+  else{const dmg=(boss?3:2)+(fumble?1:0),loss=Math.min(S.scrap,boss?10:5);
+    S.hp-=dmg;S.scrap-=loss;fx.push(`−${dmg} health`);if(loss)fx.push(`−${loss} scrap`);story=boss?R.lose:LOSE[Math.floor(Math.random()*LOSE.length)]}
+  let collapsed=false;if(S.hp<=0){collapsed=true;S.hp=5;const l=Math.min(S.scrap,10);S.scrap-=l;fx.push(`collapsed: back to 5 health${l?`, −${l} scrap`:''}`)}
+  S.enc++;save();
+  const label={adv:'ADVANTAGE',dis:'DISADVANTAGE',norm:'STRAIGHT ROLL'}[mode];
+  const why={adv:`${right} of 4 right: roll two d20, keep the higher.`,dis:`${right} of 4 right: roll two d20, keep the lower.`,norm:`${right} of 4 right: roll one d20.`}[mode];
+  $('qbox').innerHTML=`<h3>STORY CHECK</h3><div class="mode ${mode}"><b>${label}</b>${why}</div><p class="dc">You need <b>${dc} or higher</b>${boss?' (boss encounter)':''}.</p>
+   <div class="dice">${(mode==='norm'?[0]:[0,1]).map(i=>`<div class="die roll" id="die${i}">?<small>D20</small></div>`).join('')}</div><div id="res"></div>`;
+  const finish=()=>{
+    (mode==='norm'?[0]:[0,1]).forEach(i=>{const el=$('die'+i);el.classList.remove('roll');el.innerHTML=`${d[i]}<small>D20</small>`;if(mode!=='norm')el.classList.add(i===keepIdx?'keep':'drop');else el.classList.add('keep')});
+    $('res').innerHTML=`<div class="result ${ok?'win':'lose'}"><b>${crit?'NATURAL 20! ':fumble?'NATURAL 1! ':''}${ok?'SUCCESS':'SETBACK'}: ROLLED ${keep}</b>${esc(story)}${collapsed?' You collapse in the dust. The settlers drag you back to camp and patch you up.':''}
+      <div class="fx">${fx.map(f=>`<span>${esc(f)}</span>`).join('')}</div></div><div class="row"><button class="btn" id="afterRoll">${S.enc>=10?'Finish the chapter':'Next encounter →'}</button></div>`;
+    document.querySelector('.board').outerHTML=hud();$('afterRoll').focus({preventScroll:true});
+  };
+  if(reduce)finish();else{let t=0;const iv=setInterval(()=>{(mode==='norm'?[0]:[0,1]).forEach(i=>{const el=$('die'+i);if(el)el.firstChild.nodeValue=1+Math.floor(Math.random()*20)});if(++t>12){clearInterval(iv);finish()}},70)}
+}
+function chapterEnd(){
+  S.phase='end';save();const st=S.start||{settlers:5,scrap:20,right:0,total:0};
+  const tier=S.settlers<25?'a scrappy camp':S.settlers<45?'a busy outpost':'a thriving market town';
+  const r=S.right-st.right,t=S.total-st.total;
+  root().innerHTML=`<section class="story">${sceneArt}<span class="kick">CHAPTER ${S.ch} COMPLETE</span><h2>THE MARKET IS OPEN</h2>
+   <p>The Rustwater market is open for business. <b>${S.settlers} settlers</b> now call it home, and the town has grown into ${tier}.</p>
+   <div class="stats"><div><small>SETTLERS</small><span>${S.settlers}</span></div><div><small>SCRAP</small><span>${S.scrap}</span></div><div><small>HEALTH</small><span>${S.hp}/10</span></div><div><small>ANSWERS</small><span>${r}/${t}</span></div></div>
+   <p>But trade alone won't rebuild a town. To plan what comes next, Rustwater needs to know how big its economy is, who has work, and what things cost. Someone has to reopen the Census Office.</p>
+   <ol class="chlist">${CHAPTERS.map(c=>`<li class="${c.n<=S.ch?'done':c.n===S.ch+1?'now':''}">Chapter ${c.n}: ${esc(c.title)} · ${esc(c.unit)}${c.n<=S.ch?' ✓':c.build?'':' · coming soon'}</li>`).join('')}</ol>
+   <div class="row">${CHAPTERS[S.ch]&&CHAPTERS[S.ch].build?'<button class="btn" id="nextCh">Begin next chapter</button>':''}<button class="btn ${CHAPTERS[S.ch]&&CHAPTERS[S.ch].build?'ghost':''}" id="replay">Replay this chapter</button></div>
+   <p class="warn">Replaying resets this chapter's settlers, scrap, and health to where they were when it began, with new encounters.</p></section>`;
+}
+function comingSoon(){root().innerHTML=`<section class="story"><h2>TO BE CONTINUED</h2><p>Chapter ${S.ch} is still being written. Your progress is saved, and you'll pick up right here when it's ready.</p><div class="row"><button class="btn ghost" id="replayPrev">Replay Chapter ${S.ch-1}</button></div></section>`}
+function replay(){const st=S.start;if(st){S.hp=st.hp;S.scrap=st.scrap;S.settlers=st.settlers;S.right=st.right;S.total=st.total}S.enc=0;S.seed=Math.floor(Math.random()*1e9);save();intro()}
+
+function resume(){S=load();if(!S){title();return}
+  if(S.phase==='end')chapterEnd();else if(S.enc>=10)chapterEnd();else if(S.phase==='enc')encounter();else intro()}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  const id=t.id;
+  if(t.classList.contains('opt'))answer(+t.dataset.i);
+  else if(id==='begin')begin();else if(id==='cont')resume();else if(id==='newg')confirmNew();else if(id==='back')title();
+  else if(id==='go')encounter();else if(id==='nextQ')nextQ();else if(id==='toRoll')roll();
+  else if(id==='afterRoll'){S.enc>=10?chapterEnd():encounter()}
+  else if(id==='nextCh'){S.ch++;S.enc=0;save();intro()}else if(id==='replay')replay();
+  else if(id==='replayPrev'){S.ch--;S.phase='end';save();replay()}});
+document.addEventListener('keydown',e=>{const n=+e.key;if(n>=1&&n<=9){const b=document.querySelector(`.opt[data-i="${n-1}"]`);if(b&&!b.disabled)answer(n-1)}});
+title();
+}
+</script>
+</body>
+</html>

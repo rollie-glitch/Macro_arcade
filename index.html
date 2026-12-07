@@ -24,6 +24,7 @@
 .joy{width:34px;height:34px;position:relative}.joy::before{content:"";position:absolute;left:14px;top:4px;width:6px;height:22px;background:#9992c9;border-radius:3px}.joy::after{content:"";position:absolute;left:8px;top:0;width:18px;height:18px;border-radius:50%;background:var(--bad)}
 .btns{display:flex;gap:8px}.btns i{width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 3px 0 color-mix(in srgb,var(--c) 50%,#000)}.btns i:nth-child(2){background:var(--cyan)}
 .go{font-family:var(--px);font-size:10px;color:var(--gold)}
+.cab.quest{margin-top:8px}.cab.quest .scr{min-height:0}
 .cab.off{filter:saturate(.35);opacity:.75;pointer-events:none}
 .cab.off .go{color:var(--soft)}
 .teach{margin-top:34px;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:20px}
@@ -39,6 +40,10 @@
   <span class="coin blink">INSERT COIN TO PLAY</span>
 </section>
 <main class="wrap">
+  <a class="cab quest" href="quest.html" style="--c:#a3ff3c">
+    <div class="mq">QUEST MODE · ALL SIX UNITS</div>
+    <div class="scr"><h2>THE LONG REBUILD</h2><p>A post-apocalypse adventure in six chapters, one per unit. Rebuild the town of Rustwater; every right answer loads the dice in your favor. Progress saves on your device.</p></div>
+    <div class="pnl"><span class="joy"></span><span class="go blink">PRESS START</span><span class="btns"><i></i><i></i></span></div></a>
   <div class="floor" id="floor"></div>
   <details class="teach">
     <summary>TEACHER TOOLS</summary>
