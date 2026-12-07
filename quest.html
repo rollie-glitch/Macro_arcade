@@ -110,16 +110,16 @@ const C1B=[
 ].map(b=>({...b,boss:1}));
 /* ---------- Chapter 1: enemies ---------- */
 const E1=[
- {id:'raider',name:'Dust Raider',bg:'desert',hp:3,ac:10,dmg:1,taunt:'Toll road, stranger. Pay up or turn around.',lore:'A goggled bandit blocks the only road into Rustwater.',fall:'The raider drops his toll box and runs for the dunes.'},
- {id:'rat',name:'Rad Rat',bg:'ruins',hp:3,ac:10,dmg:1,taunt:'Skreeeee! (It is eating your grain.)',lore:'Something the size of a dog is chewing through the market\'s grain sacks.',fall:'The rat scurries back into the sewers, glowing faintly.'},
- {id:'golem',name:'Scrap Golem',bg:'junkyard',hp:3,ac:11,dmg:1,taunt:'SCRAP. IS. MINE.',lore:'The junkyard has woken up and decided it doesn\'t like scavengers.',fall:'The golem rattles apart into a very useful pile of parts.'},
- {id:'vulture',name:'Mutant Vulture',bg:'desert',hp:3,ac:11,dmg:1,taunt:'Kraaa! (It wants your supply wagon.)',lore:'A two-headed vulture circles the supply wagons.',fall:'The vulture flaps off toward the horizon, squawking at both of its heads.'},
- {id:'baron',name:'The Scrap Baron',bg:'arena',hp:5,ac:12,dmg:2,boss:1,taunt:'No goods enter Rustwater without MY say-so.',lore:'The warlord who controls the eastern road has blockaded the town.',fall:'The Scrap Baron\'s blockade crumbles, and so does his reputation.'},
- {id:'gouger',name:'The Price Gouger',bg:'market',hp:3,ac:11,dmg:1,taunt:'Water? Sure. That\'ll be your boots, your cart, and your dignity.',lore:'A slick trader is charging desperate settlers ten times the going rate.',fall:'With fair prices back, the Gouger\'s customers vanish, and so does he.'},
+ {id:'raider',name:'Dust Raider',bg:'desert',hp:4,ac:10,dmg:1,taunt:'Toll road, stranger. Pay up or turn around.',lore:'A goggled bandit blocks the only road into Rustwater.',fall:'The raider drops his toll box and runs for the dunes.'},
+ {id:'rat',name:'Rad Rat',bg:'ruins',hp:4,ac:10,dmg:1,taunt:'Skreeeee! (It is eating your grain.)',lore:'Something the size of a dog is chewing through the market\'s grain sacks.',fall:'The rat scurries back into the sewers, glowing faintly.'},
+ {id:'golem',name:'Scrap Golem',bg:'junkyard',hp:4,ac:11,dmg:1,taunt:'SCRAP. IS. MINE.',lore:'The junkyard has woken up and decided it doesn\'t like scavengers.',fall:'The golem rattles apart into a very useful pile of parts.'},
+ {id:'vulture',name:'Mutant Vulture',bg:'desert',hp:4,ac:11,dmg:1,taunt:'Kraaa! (It wants your supply wagon.)',lore:'A two-headed vulture circles the supply wagons.',fall:'The vulture flaps off toward the horizon, squawking at both of its heads.'},
+ {id:'baron',name:'The Scrap Baron',bg:'arena',hp:4,ac:12,dmg:2,boss:1,taunt:'No goods enter Rustwater without MY say-so.',lore:'The warlord who controls the eastern road has blockaded the town.',fall:'The Scrap Baron\'s blockade crumbles, and so does his reputation.'},
+ {id:'gouger',name:'The Price Gouger',bg:'market',hp:4,ac:11,dmg:1,taunt:'Water? Sure. That\'ll be your boots, your cart, and your dignity.',lore:'A slick trader is charging desperate settlers ten times the going rate.',fall:'With fair prices back, the Gouger\'s customers vanish, and so does he.'},
  {id:'wurm',name:'Sand Wurm',bg:'desert',hp:4,ac:11,dmg:1,taunt:'(The ground rumbles hungrily.)',lore:'A caravan route vanishes into a churning hole in the sand.',fall:'The wurm sinks back beneath the dunes. The caravan route is open.'},
  {id:'hound',name:'Rust Hound',bg:'junkyard',hp:4,ac:11,dmg:1,taunt:'GRRR-ZZT. INTRUDER. INTRUDER.',lore:'An old security robot still guards the warehouse full of supplies.',fall:'The hound powers down with a sad little beep. The warehouse is yours.'},
  {id:'hoarder',name:'The Hoarder',bg:'ruins',hp:4,ac:12,dmg:1,taunt:'Mine. All of it. Mine. Prices will only go up, you know.',lore:'Someone has been buying up every sack of salt in town and sitting on it.',fall:'The Hoarder\'s stash spills back onto the market. Salt is affordable again.'},
- {id:'king',name:'The Hoard King',bg:'arena',hp:6,ac:13,dmg:2,boss:1,taunt:'Control the supply, control the town. Bow, little trader.',lore:'The ruler of every hoarder in the wastes has come to corner Rustwater\'s market.',fall:'The Hoard King\'s throne of coins collapses. Rustwater\'s market is free.'}
+ {id:'king',name:'The Hoard King',bg:'arena',hp:4,ac:13,dmg:2,boss:1,taunt:'Control the supply, control the town. Bow, little trader.',lore:'The ruler of every hoarder in the wastes has come to corner Rustwater\'s market.',fall:'The Hoard King\'s throne of coins collapses. Rustwater\'s market is free.'}
 ];
 const CHAPTERS=[
  {n:1,title:'The Rustwater Market',unit:'Unit 1: Basic economic concepts',enemies:E1,pool:C1,bossPool:C1B,
@@ -167,7 +167,7 @@ function intro(){
   S.phase='intro';S.start={hp:S.hp,scrap:S.scrap,settlers:S.settlers,right:S.right,total:S.total,pi:S.pi,bi:S.bi};save();
   root().innerHTML=`<section class="story">${banner('ruins',['raider','rat','golem','vulture','baron'])}<span class="kick">CHAPTER ${ch.n} · ${esc(ch.unit.toUpperCase())}</span><h2>${esc(ch.title.toUpperCase())}</h2>${ch.intro.map(p=>`<p>${p}</p>`).join('')}
    <ol class="rules"><li><b>Every question is an attack.</b> Answer right and you attack <b style="color:var(--ok)">with advantage</b>: roll two d20 and keep the higher. Answer wrong and you attack <b style="color:var(--bad)">with disadvantage</b>: keep the lower.</li>
-   <li>Beat the enemy's armor (AC) to hit. A natural 20 hits twice as hard.</li><li>Miss, and the enemy strikes back. Keep answering until the enemy falls.</li>
+   <li>Every enemy has <b>4 health bars</b>, one for each question in a market crisis. Beat the enemy's armor (AC) to knock off a bar. A natural 20 also restores 1 of your health.</li><li>Miss, and the enemy strikes back. If it's still standing after the crisis, a new crisis begins and the fight goes on.</li>
    <li>If your health hits zero, the settlers drag you back to camp and patch you up, at the cost of some scrap. Then you go back in.</li></ol>
    <div class="row"><button class="btn" id="go">Enter Rustwater</button></div></section>`;
 }
@@ -206,21 +206,21 @@ function answer(i){
 }
 function attack(ok){
   const en=F.en,d=[d20(),d20()],keep=ok?Math.max(...d):Math.min(...d),ki=d.indexOf(keep);
-  const hit=keep>=en.ac,crit=keep===20,fumble=keep===1,dmg=hit?(crit?2:1):0,back=hit?0:en.dmg+(fumble?1:0);
+  const hit=keep>=en.ac,crit=keep===20,fumble=keep===1,dmg=hit?1:0,back=hit?0:en.dmg+(fumble?1:0);
   const dice=$('dice');
   dice.innerHTML=`<small>${ok?'ADVANTAGE':'DISADVANTAGE'}</small>${d.map((_,i)=>`<div class="die roll" id="dd${i}">?</div>`).join('')}`;
   const done=()=>{
     d.forEach((v,i)=>{const el=$('dd'+i);el.classList.remove('roll');el.textContent=v;el.classList.add(i===ki?'keep':'drop')});
     const pop=$('pop'),foe=$('foe');pop.className='pop';void pop.offsetWidth;
-    if(hit){F.hp=Math.max(0,F.hp-dmg);ehp();foe.classList.remove('hurt');void foe.offsetWidth;foe.classList.add('hurt');
-      pop.style.color=crit?'var(--gold)':'var(--ok)';pop.textContent=crit?`CRITICAL! −${dmg}`:`HIT! −${dmg}`}
+    if(hit){F.hp=Math.max(0,F.hp-dmg);if(crit&&S.hp<10)S.hp++;ehp();foe.classList.remove('hurt');void foe.offsetWidth;foe.classList.add('hurt');
+      pop.style.color=crit?'var(--gold)':'var(--ok)';pop.textContent=crit?'CRITICAL! +1 ♥':'HIT! −1'}
     else{S.hp-=back;F.taken+=back;foe.classList.remove('lunge');void foe.offsetWidth;foe.classList.add('lunge');const a=$('arena');a.classList.remove('flash');void a.offsetWidth;a.classList.add('flash');
       pop.style.color='var(--bad)';pop.textContent=`MISS! YOU TAKE ${back}`}
     pop.classList.add('go');
     let collapsed=false;if(S.hp<=0){collapsed=true;S.hp=5;const l=Math.min(S.scrap,10);S.scrap-=l;F.collapseLoss=l}
     save();$('hud').outerHTML=hud();
     const dead=F.hp<=0;
-    $('rl').innerHTML=`<p class="rollline">Rolled ${d[0]} and ${d[1]}, kept <b>${keep}</b> vs. AC ${en.ac}: ${hit?`<b style="color:var(--ok)">hit for ${dmg}</b>`:`<b style="color:var(--bad)">miss</b>, and the ${esc(en.name)} hits you for ${back}`}.${collapsed?` <b style="color:var(--bad)">You collapse!</b> The settlers drag you back to camp and patch you up (back to 5 health${F.collapseLoss?`, −${F.collapseLoss} scrap`:''}).`:''}</p>
+    $('rl').innerHTML=`<p class="rollline">Rolled ${d[0]} and ${d[1]}, kept <b>${keep}</b> vs. AC ${en.ac}: ${hit?`<b style="color:var(--ok)">hit</b>${crit?', and a natural 20 restores 1 health':''}`:`<b style="color:var(--bad)">miss</b>, and the ${esc(en.name)} hits you for ${back}`}.${collapsed?` <b style="color:var(--bad)">You collapse!</b> The settlers drag you back to camp and patch you up (back to 5 health${F.collapseLoss?`, −${F.collapseLoss} scrap`:''}).`:''}</p>
       <div class="row"><button class="btn" id="${dead?'victory':'nextQ'}">${dead?'Claim victory':'Keep fighting'}</button></div>`;
     $(dead?'victory':'nextQ').focus({preventScroll:true});
   };
