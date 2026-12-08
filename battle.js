@@ -244,13 +244,15 @@ const POPUP_CSS=`.anspop-wrap{position:fixed;inset:0;z-index:70;display:grid;pla
 .ap-card{margin-top:8px!important;padding:10px 12px;border-radius:10px;background:#f6f1df;color:#1d1640;font-weight:600;font-size:16px}
 .ap-pick{margin-top:10px!important;color:var(--soft);font-size:15px}.ap-pick s{color:var(--bad);text-decoration-thickness:2px}
 .ap-lbl{margin-top:14px!important;font-family:var(--px);font-size:9px;line-height:1.6;color:var(--gold)}
-.ap-btn{margin-top:8px;width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;min-height:52px;border-radius:12px;background:#0f3d2c;border:3px solid var(--ok);color:#fff;font-weight:800;font-size:17px;line-height:1.3;animation:appulse 1.6s ease-in-out infinite}
-.ap-btn span{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#06231a;font-size:16px}
-.ap-btn:hover,.ap-btn:focus-visible{background:#155a40}
-@keyframes appulse{0%,100%{box-shadow:0 0 6px #2ee59d66}50%{box-shadow:0 0 22px #2ee59dcc}}
-.ap-x{margin-top:14px!important;font-size:16px;line-height:1.5}
+.ap-ans{margin-top:14px!important;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#0f3d2c;border:2px solid #2ee59d88;color:#fff;font-weight:800;font-size:17px;line-height:1.3}
+.ap-ans>span:first-child{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#06231a;font-size:16px}
+.ap-ans small{display:block;font-family:var(--px);font-size:8px;font-weight:400;color:#9be8c6;margin-bottom:4px}
+.ap-btn{margin-top:8px;width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;min-height:52px;border-radius:12px;background:var(--bg2);border:3px solid var(--gold);color:var(--ink);font-weight:500;font-size:16px;line-height:1.5;animation:appulse 1.6s ease-in-out infinite}
+.ap-btn em{flex:none;margin-left:auto;font-style:normal;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#1a1033;font-size:13px}
+.ap-btn:hover,.ap-btn:focus-visible{background:#2a2160}
+@keyframes appulse{0%,100%{box-shadow:0 0 6px #ffd23f55}50%{box-shadow:0 0 22px #ffd23fcc}}
 .ap-res{margin-top:12px!important;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--soft);line-height:1.5}
-@media (prefers-reduced-motion:reduce){.ap-btn{animation:none;box-shadow:0 0 14px #2ee59d99}}`;
+@media (prefers-reduced-motion:reduce){.ap-btn{animation:none;box-shadow:0 0 14px #ffd23f99}}`;
 function popupStyles(){if(document.getElementById('anspop-css'))return;const s=document.createElement('style');s.id='anspop-css';s.textContent=POPUP_CSS;document.head.appendChild(s)}
 function answerPopup(q,pick,[id,what],result){
   popupStyles();
@@ -261,9 +263,9 @@ function answerPopup(q,pick,[id,what],result){
     <p class="ap-v" id="apV">${ok?'Correct!':'Not quite'}</p>
     <p class="ap-q">${esc(q.t)}</p>${q.review&&q.review!==q.t?`<p class="ap-card">${esc(q.review)}</p>`:''}
     ${ok?'':`<p class="ap-pick">You picked: <s>${esc(q.o[pick])}</s></p>`}
-    <p class="ap-lbl">THE CORRECT ANSWER · CLICK IT TO ${what}</p>
-    <button class="ap-btn" id="${id}"><span aria-hidden="true">✓</span>${esc(q.o[q.a])}</button>
-    <p class="ap-x">${esc(q.x)}</p>
+    <p class="ap-ans"><span aria-hidden="true">✓</span><span><small>CORRECT ANSWER</small>${esc(q.o[q.a])}</span></p>
+    <p class="ap-lbl">WHY · CLICK THE EXPLANATION TO ${what}</p>
+    <button class="ap-btn" id="${id}">${esc(q.x)}<em aria-hidden="true">▶</em></button>
     <p class="ap-res">${result}</p></div>`;
   host.appendChild(el);const btn=el.querySelector('.ap-btn');if(btn)btn.focus({preventScroll:true});
 }
