@@ -94,3 +94,37 @@ details.wall{margin-top:18px}details.wall summary{cursor:pointer;font-family:var
 .chmap .ch .face{width:56px;height:56px;flex:none}
 .chmap .ch .t{flex:1}.chmap .ch .t b{display:block;font-family:var(--px);font-size:10px;line-height:1.6}.chmap .ch .t small{color:var(--soft)}
 .chmap .ch .btn{font-size:12px;padding:8px 14px}
+/* ---------- battle layouts (switch with the Layout picker) ---------- */
+.laypick{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-6px 0 12px}
+.laypick span{font-family:var(--px);font-size:9px;color:var(--soft);margin-right:4px}
+.laypick button{min-height:34px;padding:4px 12px;border-radius:8px;background:var(--bg2);border:2px solid var(--line);font-weight:700;font-size:13px}
+.laypick button.on{border-color:#a3ff3c;color:#a3ff3c;box-shadow:0 0 10px #a3ff3c55}
+.field{display:grid;gap:16px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"arena arena" "ticket q" "graph q";grid-template-rows:auto auto 1fr;align-items:start}
+.field>.aslot{grid-area:arena;min-width:0}.field>.ticket{grid-area:ticket;margin:0}.field>.crt{grid-area:graph}.field>.q{grid-area:q}
+.field .arena{margin:0}
+/* Sticky: the arena pins to the top while you scroll */
+.lay-sticky .field>.aslot{position:sticky;top:6px;z-index:20}
+.lay-sticky .arena{height:clamp(190px,22vw,215px);box-shadow:inset 0 0 30px #000,0 8px 24px #000c,0 0 26px #a3ff3c33}
+.lay-sticky .plate small,.lay-sticky .taunt{display:none}
+.lay-sticky .foe{width:clamp(100px,12vw,120px)}.lay-sticky .foe.boss{width:clamp(120px,14vw,150px)}.lay-sticky .hero{width:clamp(70px,8vw,86px)}
+/* Cockpit: arena and question side by side, news and graph beside them */
+.lay-cockpit .field{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"arena ticket" "q graph";grid-template-rows:auto 1fr}
+.lay-cockpit .arena{height:240px}
+.lay-cockpit .plate small,.lay-cockpit .taunt{display:none}
+.lay-cockpit .foe{width:120px}.lay-cockpit .foe.boss{width:150px}.lay-cockpit .hero{width:84px}
+.lay-cockpit .field>.q{margin-top:-4px}
+/* Floating: the arena becomes a corner window when it scrolls away */
+.lay-float .aslot{height:clamp(240px,30vw,300px)}
+.arena.pip{position:fixed;left:14px;bottom:14px;width:min(360px,52vw);height:210px;z-index:45;border-width:5px;box-shadow:0 10px 40px #000,0 0 30px #a3ff3c66;animation:pipin .25s both}
+@keyframes pipin{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.arena.pip .plate{padding:4px 8px;width:calc(100% - 16px);left:8px;top:8px}.arena.pip .plate small,.arena.pip .plate .ab,.arena.pip .taunt,.arena.pip .ac{display:none}
+.arena.pip .plate b{font-size:8px}.arena.pip .foe{width:90px}.arena.pip .foe.boss{width:110px}.arena.pip .hero{width:62px}
+.arena.pip .combo{top:auto;bottom:8px;left:8px;transform:none;font-size:7px;padding:3px 5px}
+.arena.pip .die{width:30px;height:30px;font-size:10px}.arena.pip .dice small{display:none}.arena.pip .pop{font-size:12px;top:40%}
+/* Phones: every layout puts the question right under the arena */
+@media(max-width:780px){
+ .field,.lay-cockpit .field{grid-template-columns:minmax(0,1fr);grid-template-areas:"arena" "ticket" "q" "graph";grid-template-rows:auto}
+ .lay-cockpit .arena{height:250px}
+ .lay-sticky .arena{height:190px}
+ .arena.pip{width:min(300px,62vw);height:180px}
+}
