@@ -225,9 +225,47 @@ function resolve(d,keep,hit){
   let collapsed=false;if(H.hp<=0){collapsed=true;H.hp=0;C.enc=Math.max(0,C.enc-2);C.phase='town';C.knocked=true;H.combo=0}
   save();refreshHud();
   const dead=F.hp<=0&&!collapsed;
-  $('rl').innerHTML=`<p class="rollline">Rolled ${d[0]} and ${d[1]}, kept <b>${keep}</b>${bonus()?` + ${bonus()} combo = <b>${keep+bonus()}</b>`:''} vs. armor ${curAC()}${keep===20?' (natural 20 always hits)':keep===1?' (natural 1 always misses)':''}: ${msg}. ${extra.map(esc).join(' ')}${collapsed?` <b style="color:var(--bad)">You're out of health!</b> You retreat to Rustwater, and the wasteland reclaims some ground: you'll restart from enemy ${C.enc+1}.`:''}</p>
-    <div class="row"><button class="btn" id="${collapsed?'toTown':dead?'victory':'nextQ'}">${collapsed?'Retreat to town':dead?'Claim victory':'Keep fighting'}</button></div>`;
-  const b=$(collapsed?'toTown':dead?'victory':'nextQ');if(b)b.focus({preventScroll:true});
+  const result=`Rolled ${d[0]} and ${d[1]}, kept <b>${keep}</b>${bonus()?` + ${bonus()} combo = <b>${keep+bonus()}</b>`:''} vs. armor ${curAC()}${keep===20?' (natural 20 always hits)':keep===1?' (natural 1 always misses)':''}: ${msg}. ${extra.map(esc).join(' ')}${collapsed?` <b style="color:var(--bad)">You're out of health!</b> You retreat to Rustwater, and the wasteland reclaims some ground: you'll restart from enemy ${C.enc+1}.`:''}`;
+  const next=collapsed?['toTown','RETREAT TO TOWN']:dead?['victory','CLAIM VICTORY']:['nextQ','CONTINUE'];
+  const q=F.steps[F.st.i],pick=F.st.picks[F.st.i],won=F;
+  setTimeout(()=>{if(F===won)answerPopup(q,pick,next,result)},reduce?0:750);
+}
+/* Answer popup (fight mode): verdict, the question, the student's pick, then the correct answer as the only way to continue.
+   onClick removes the popup before running the button's action, so no path can leave it open or be clicked twice. */
+const POPUP_CSS=`.anspop-wrap{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:12px;background:#05031acc;backdrop-filter:blur(2px);animation:apfade .2s both}
+@keyframes apfade{from{opacity:0}to{opacity:1}}
+.anspop{width:min(540px,100%);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:18px clamp(14px,4vw,24px) 16px;box-shadow:0 18px 50px #000;animation:rise .3s both}
+.anspop.ok{border-color:var(--ok);box-shadow:0 0 30px #2ee59d55,0 18px 50px #000}
+.anspop.no{border-color:var(--bad);box-shadow:0 0 30px #ff4d6d55,0 18px 50px #000}
+.anspop p{margin:0}
+.ap-v{font-family:var(--px);font-size:16px;line-height:1.5}
+.anspop.ok .ap-v{color:var(--ok)}.anspop.no .ap-v{color:var(--bad)}
+.ap-q{margin-top:10px!important;font-weight:700;font-size:17px}
+.ap-card{margin-top:8px!important;padding:10px 12px;border-radius:10px;background:#f6f1df;color:#1d1640;font-weight:600;font-size:16px}
+.ap-pick{margin-top:10px!important;color:var(--soft);font-size:15px}.ap-pick s{color:var(--bad);text-decoration-thickness:2px}
+.ap-lbl{margin-top:14px!important;font-family:var(--px);font-size:9px;line-height:1.6;color:var(--gold)}
+.ap-btn{margin-top:8px;width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;min-height:52px;border-radius:12px;background:#0f3d2c;border:3px solid var(--ok);color:#fff;font-weight:800;font-size:17px;line-height:1.3;animation:appulse 1.6s ease-in-out infinite}
+.ap-btn span{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#06231a;font-size:16px}
+.ap-btn:hover,.ap-btn:focus-visible{background:#155a40}
+@keyframes appulse{0%,100%{box-shadow:0 0 6px #2ee59d66}50%{box-shadow:0 0 22px #2ee59dcc}}
+.ap-x{margin-top:14px!important;font-size:16px;line-height:1.5}
+.ap-res{margin-top:12px!important;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--soft);line-height:1.5}
+@media (prefers-reduced-motion:reduce){.ap-btn{animation:none;box-shadow:0 0 14px #2ee59d99}}`;
+function popupStyles(){if(document.getElementById('anspop-css'))return;const s=document.createElement('style');s.id='anspop-css';s.textContent=POPUP_CSS;document.head.appendChild(s)}
+function answerPopup(q,pick,[id,what],result){
+  popupStyles();
+  const old=$('ansPop');if(old)old.remove();
+  const ok=pick===q.a,host=ROOT.querySelector('.bt')||ROOT;
+  const el=document.createElement('div');el.className='anspop-wrap';el.id='ansPop';
+  el.innerHTML=`<div class="anspop ${ok?'ok':'no'}" role="dialog" aria-modal="true" aria-labelledby="apV">
+    <p class="ap-v" id="apV">${ok?'Correct!':'Not quite'}</p>
+    <p class="ap-q">${esc(q.t)}</p>${q.review&&q.review!==q.t?`<p class="ap-card">${esc(q.review)}</p>`:''}
+    ${ok?'':`<p class="ap-pick">You picked: <s>${esc(q.o[pick])}</s></p>`}
+    <p class="ap-lbl">THE CORRECT ANSWER · CLICK IT TO ${what}</p>
+    <button class="ap-btn" id="${id}"><span aria-hidden="true">✓</span>${esc(q.o[q.a])}</button>
+    <p class="ap-x">${esc(q.x)}</p>
+    <p class="ap-res">${result}</p></div>`;
+  host.appendChild(el);const btn=el.querySelector('.ap-btn');if(btn)btn.focus({preventScroll:true});
 }
 function nextQ(){F.lock=false;$('dice').innerHTML='';if(F.st.i<F.steps.length-1){F.st.i++;paint(false);ask()}else crisis(false)}
 function victory(){
@@ -310,6 +348,8 @@ function replay(){C.enc=0;C.phase='intro';save();intro()}
 
 /* ---------- input ---------- */
 function onClick(e){const t=e.target.closest('button');if(!t)return;const id=t.id;
+  const ap=t.closest('#ansPop');if(ap){if(ap.dataset.used)return;ap.dataset.used=1;ap.remove();window.__apGuard=Date.now()+400}
+  if(t.classList.contains('opt')&&Date.now()<(window.__apGuard||0))return; /* a double-click on the popup must not answer the next question */
   if(t.classList.contains('opt'))return answer(+t.dataset.i);
   if(t.dataset.item)return useItem(t.dataset.item);
   if(t.dataset.buy)return buyItem(t.dataset.buy);
@@ -325,7 +365,7 @@ function onClick(e){const t=e.target.closest('button');if(!t)return;const id=t.i
    replay,exit(){window.BATTLE_ACTIVE=false;OPTS.onExit&&OPTS.onExit()}};
   if(A[id])A[id]();
 }
-function onKey(e){if(!window.BATTLE_ACTIVE)return;const n=+e.key;if(n>=1&&n<=9){const b=document.querySelector(`.bt .opt[data-i="${n-1}"]`);if(b&&!b.disabled)answer(n-1)}}
+function onKey(e){if(!window.BATTLE_ACTIVE||Date.now()<(window.__apGuard||0))return;const n=+e.key;if(n>=1&&n<=9){const b=document.querySelector(`.bt .opt[data-i="${n-1}"]`);if(b&&!b.disabled)answer(n-1)}}
 
 window.Battle={mount,load,BADGES,chapters:()=>window.CHAPTERS};
 })();
