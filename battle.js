@@ -82,7 +82,8 @@ function award(id){if(H.ach[id])return;H.ach[id]=1;save();toast(id);refreshHud()
 const wall=()=>`<details class="wall"><summary>BADGE WALL · ${Object.keys(H.ach).length}/${BADGES.length}</summary><div class="badges">${BADGES.map(([id,n,d])=>`<div class="badge ${H.ach[id]?'got':''}"><b>${esc(n)}</b>${esc(d)}</div>`).join('')}</div></details>`;
 const itemTile=k=>`<i style="--c:${ITEMS[k].c}">${ITEMS[k].k}</i>`;
 const LAYOUTS=[['classic','Classic'],['sticky','Sticky'],['cockpit','Cockpit'],['float','Floating']];
-const layout=()=>{const l=store.get('bt-layout');return LAYOUTS.some(x=>x[0]===l)?l:'classic'};
+/* Cockpit is the chosen layout. To bring back the picker, return the saved choice here and add layPicker() to fight(). */
+const layout=()=>'cockpit';
 let OBS=null;
 const view=html=>{if(OBS){OBS.disconnect();OBS=null}ROOT.innerHTML=`<div class="bt lay-${layout()}">${html}</div>`;window.scrollTo(0,0)};
 const layPicker=()=>`<div class="laypick"><span>LAYOUT</span>${LAYOUTS.map(([k,n])=>`<button data-lay="${k}" class="${layout()===k?'on':''}">${n}</button>`).join('')}</div>`;
@@ -132,7 +133,7 @@ function fight(){
   F={mode:'fight',en,hp:en.hp,crisis:0,lock:false,taken:0,acMod:(en.ab==='armor'?2:0)+(risky?1:0),dmgMod:0,p2:false,qn:0,stolen:0,risky,rabid:false,lockNext:false};
   C.mod=null;save();
   const ab=AB[en.ab];
-  view(hud()+layPicker()+`<div class="field"><div class="aslot" id="aslot"><div class="arena" id="arena">${background(en.bg)}<div class="plate"><b>${esc(en.name.toUpperCase())}${en.boss?' <span class="boss">BOSS</span>':''}</b><small>${esc(en.lore)}</small><div class="ab"><em>${esc(ab[0].toUpperCase())}</em>${esc(ab[1])}</div><div class="hp" id="ehp"></div></div>
+  view(hud()+`<div class="field"><div class="aslot" id="aslot"><div class="arena" id="arena">${background(en.bg)}<div class="plate"><b>${esc(en.name.toUpperCase())}${en.boss?' <span class="boss">BOSS</span>':''}</b><small>${esc(en.lore)}</small><div class="ab"><em>${esc(ab[0].toUpperCase())}</em>${esc(ab[1])}</div><div class="hp" id="ehp"></div></div>
     <div class="taunt" id="taunt">${esc(en.taunt)}</div><div class="combo" id="combo"></div><div class="hero" id="hero">${sprite('hero')}</div><div class="foe ${en.boss?'boss':''}" id="foe">${sprite(en.sp,en.rc)}</div>
     <svg class="slash" id="slash" viewBox="0 0 100 100"><path d="M10 80 Q50 50 90 15" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M14 90 Q55 62 92 30" fill="none" stroke="#a3ff3c" stroke-width="4" stroke-linecap="round"/></svg>
     <div class="pop" id="pop"></div><div class="ac" id="acTag"></div><div class="dice" id="dice"></div></div>
