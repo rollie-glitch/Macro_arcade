@@ -1,6 +1,8 @@
-/* Duel Arena: asynchronous student-vs-student duels with challenge codes. Shared by the Macro and Civics arcades.
+/* Duel Arena: student-vs-student duels played at the same time. Shared by the Macro and Civics arcades.
    A page sets window.DUEL={game:'M'|'C', title, salt} and loads the arcade engine, art.js, and every unit module.
-   Both players answer the SAME 10 questions; dice are fixed by the code, so only answers decide the duel.
+   Flow: one player creates a ROOM code, the other enters it, both answer the SAME 10 questions at once,
+   then they swap FINISH codes and each screen plays the battle. Both players get the same dice each turn,
+   so only answers decide the duel. A late player can also fight an opponent's finish code live, turn by turn.
    Combat follows the Battle Mode enemy rules: right = advantage, wrong = disadvantage, armor 10, combos, crits. */
 (function(){
 const {esc,mulberry,store}=Arcade;
@@ -21,21 +23,20 @@ const chk=s=>B36(hash(s+'|'+CFG.salt)).slice(-3).padStart(3,'0');
 const cleanName=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10)||'PLAYER';
 const bitsTo=b=>B36(b.reduce((n,v,i)=>n|(v?1<<i:0),0)).padStart(2,'0');
 const bitsFrom=s=>{const n=parseInt(s,36);return Array.from({length:TURNS},(_,i)=>!!(n>>i&1))};
-function makeCode(u,seed,ba,na,bb,nb){
-  const base=`${G}${B36(u)}-${B36(seed).padStart(5,'0')}-${bitsTo(ba)}`;
-  const body=bb?`${base}-${bitsTo(bb)}-${cleanName(na)}-${cleanName(nb)}`:`${base}-${cleanName(na)}`;
-  return`${body}-${chk(body)}`;
-}
+const seal=body=>`${body}-${chk(body)}`;
+const roomCode=(u,seed,host)=>seal(`${G}${B36(u)}-${B36(seed).padStart(5,'0')}-${cleanName(host)}`);
+const finishCode=(u,seed,bits,name)=>seal(`${G}${B36(u)}-${B36(seed).padStart(5,'0')}-${bitsTo(bits)}-${cleanName(name)}`);
 function parseCode(raw){
   const s=String(raw||'').toUpperCase().replace(/\s+/g,'').replace(/[–—]/g,'-');const p=s.split('-');
-  if(p.length!==5&&p.length!==7)return{err:'That code doesn\'t look right. A challenge code has 5 parts and a result code has 7, separated by dashes.'};
+  if(p.length===7)return{err:'That\'s an older result code from before duels became live. Start a new duel together.'};
+  if(p.length!==4&&p.length!==5)return{err:'That code doesn\'t look right. A room code has 4 parts and a finish code has 5, separated by dashes.'};
   if(p[0][0]!==G&&/^[MC]$/.test(p[0][0]))return{err:`That code is for the ${p[0][0]==='M'?'Macro':'Civics'} Arcade, not this one.`};
   const body=p.slice(0,-1).join('-');if(chk(body)!==p[p.length-1])return{err:'That code doesn\'t check out. Look for a typo (0 vs O, 1 vs I) and try again.'};
   const u=parseInt(p[0].slice(1),36);if(!window.UNITS[u])return{err:'That code is for a unit this arcade doesn\'t have.'};
-  const seed=parseInt(p[1],36),ba=bitsFrom(p[2]);
-  return p.length===5?{kind:'challenge',u,seed,ba,na:p[3],code:s}:{kind:'result',u,seed,ba,bb:bitsFrom(p[3]),na:p[4],nb:p[5],code:s};
+  const seed=parseInt(p[1],36);
+  return p.length===4?{kind:'room',u,seed,host:p[2],code:s}:{kind:'finish',u,seed,bits:bitsFrom(p[2]),name:p[3],code:s};
 }
-
+const roleOf=(me,them)=>me<them?'A':'B';
 /* ---------- questions (identical for both players) ---------- */
 function questions(u,seed){
   const U=window.UNITS[u],rounds=U.build(mulberry(seed)),out=[];
@@ -44,7 +45,7 @@ function questions(u,seed){
 }
 
 /* ---------- combat (deterministic) ---------- */
-const dice=(seed,who,t)=>{const r=mulberry(seed*7+(who==='A'?1000:2000)+t*13);return[1+Math.floor(r()*20),1+Math.floor(r()*20)]};
+const dice=(seed,who,t)=>{const r=mulberry(seed*7+t*13+5);return[1+Math.floor(r()*20),1+Math.floor(r()*20)]}; /* same dice for both players */
 const bonusOf=c=>Math.min(3,Math.floor(c/2)),critOf=c=>c>=6?18:c>=3?19:20;
 function strike(seed,who,t,ok,combo){
   const d=dice(seed,who,t),keep=ok?Math.max(...d):Math.min(...d),bonus=bonusOf(combo);
@@ -76,6 +77,9 @@ function verdict(turns,ba,bb){
 const RKEY='duel-record-'+G;
 const rec=()=>{try{return JSON.parse(store.get(RKEY)||'null')||{w:0,l:0,t:0,hist:[],seen:{}}}catch(e){return{w:0,l:0,t:0,hist:[],seen:{}}}};
 function record(code,res,opp,u){const R=rec();if(R.seen[code])return false;R.seen[code]=1;R[res]++;R.hist.unshift({opp,u,res,d:new Date().toLocaleDateString()});R.hist=R.hist.slice(0,12);store.set(RKEY,JSON.stringify(R));return true}
+const RUNS='duel-runs-'+G;
+const runs=()=>{try{return JSON.parse(store.get(RUNS)||'{}')}catch(e){return{}}};
+function saveRun(seed,run){const R=runs();R[seed]=run;const keys=Object.keys(R);if(keys.length>25)delete R[keys[0]];store.set(RUNS,JSON.stringify(R))}
 const myName=()=>{try{const h=JSON.parse(store.get('long-rebuild-v3')||'null');if(h&&h.name)return h.name}catch(e){}return store.get('arcade-name')||''};
 
 /* ---------- styles ---------- */
@@ -106,58 +110,63 @@ if(!document.getElementById('duel-css')){const s=document.createElement('style')
 /* ---------- screens ---------- */
 let ROOT,D=null;
 const view=h=>{ROOT.innerHTML=`<div class="bt duel lay-cockpit">${h}</div>`;window.scrollTo(0,0)};
+const nameNow=()=>{const el=$('dn');return el?el.value.trim():(D&&D.me)||''};
 function hub(){
   const R=rec();D=null;
   view(`<section class="story"><div class="banner">${background('arena')}<div class="lineup"><div>${sprite('hero')}</div><div style="width:40px"></div><div>${sprite('hero',RIVAL)}</div></div></div>
-   <span class="kick">${esc(CFG.title.toUpperCase())} · DUEL ARENA</span><h2>CHALLENGE A CLASSMATE</h2>
-   <p>Pick a unit and answer 10 questions. You'll get a <b>challenge code</b> to send a classmate. They answer the exact same questions and fight your recorded moves, turn by turn. Every attack follows the Battle Mode rules: a right answer rolls with advantage, combos add power, and the dice are the same for both of you, so <b>only your answers decide the duel</b>.</p>
-   <ol class="rules"><li><b>Create a challenge:</b> pick a unit and answer 10 questions. <b>Your challenge code appears after question 10.</b></li><li><b>Send the code</b> to a classmate (Google Chat, a Classroom comment, or on paper).</li><li><b>They enter it below,</b> answer the same 10 questions, and fight your moves. They'll send you a result code back to see who won.</li></ol>
+   <span class="kick">${esc(CFG.title.toUpperCase())} · DUEL ARENA</span><h2>DUEL A CLASSMATE</h2>
+   <p>You and a classmate answer the <b>same 10 questions at the same time</b>, then watch your answers battle it out. Every attack follows the Battle Mode rules, and you both get the <b>same dice</b>, so only your answers decide who wins.</p>
+   <ol class="rules"><li><b>One of you creates a duel</b> and gets a <b>room code</b> right away.</li><li><b>The other enters the room code.</b> Now you both answer the same 10 questions at once.</li><li><b>When you finish, you each get a finish code.</b> Swap them to watch the battle and see who won.</li></ol>
    <div class="recline"><span>WINS ${R.w}</span><span>LOSSES ${R.l}</span><span>TIES ${R.t}</span></div>
    <div class="grid2" style="margin-top:16px"><div><label for="dn">Your duel name</label><input id="dn" maxlength="10" autocomplete="off" value="${esc(cleanName(myName())==='PLAYER'?'':cleanName(myName()))}"></div></div>
-   <div class="row"><button class="btn" id="dNew">Create a challenge (your code comes at the end)</button></div>
+   <div class="row"><button class="btn" id="dNew">Create a duel</button></div>
    <h3 style="margin-top:24px;font-family:var(--px);font-size:12px;color:var(--gold)">GOT A CODE?</h3>
-   <p class="meta" style="margin:6px 0 8px">Paste a <b>challenge code</b> to accept a duel, or a <b>result code</b> your opponent sent back to see who won.</p>
-   <input class="codein" id="dCode" autocomplete="off" spellcheck="false" placeholder="${G}3-4F9KQ-RB-JESSE-X7K">
+   <p class="meta" style="margin:6px 0 8px">Enter a <b>room code</b> to join a duel, or your opponent's <b>finish code</b> to see the battle.</p>
+   <input class="codein" id="dCode" autocomplete="off" spellcheck="false" placeholder="${G}3-4F9KQ-JESSE-X7K">
    <div class="row"><button class="btn alt" id="dEnter">Enter code</button></div><p class="err" id="dErr"></p>
    ${R.hist.length?`<details class="wall" open><summary>RECENT DUELS</summary><table class="dlog"><tr><th>OPPONENT</th><th>UNIT</th><th>RESULT</th><th>DATE</th></tr>${R.hist.map(h=>`<tr><td>${esc(h.opp)}</td><td>${h.u}</td><td class="${h.res==='w'?'y':h.res==='l'?'n':''}">${h.res==='w'?'Win':h.res==='l'?'Loss':'Tie'}</td><td>${esc(h.d)}</td></tr>`).join('')}</table></details>`:''}
    <p class="warn">Duels are for bragging rights only: they don't touch your quest health, scrap, or items. Your record saves on this device.</p></section>`);
 }
+function needName(){const nm=nameNow();if(!nm){$('dErr').textContent='Type your duel name first.';return null}store.set('arcade-name',nm);return cleanName(nm)}
 function pickUnit(){
-  const nm=cleanName($('dn').value);if(!$('dn').value.trim()){$('dErr').textContent='Type your duel name first.';return}
-  store.set('arcade-name',$('dn').value.trim());
-  view(`<section class="story"><span class="kick">NEW CHALLENGE · ${esc(nm)}</span><h2>PICK A UNIT</h2><p>Both of you will get the same 10 questions from this unit. Answer all 10 and your <b>challenge code</b> appears at the end.</p>
+  const me=needName();if(!me)return;D={me};
+  view(`<section class="story"><span class="kick">NEW DUEL · ${esc(me)}</span><h2>PICK A UNIT</h2><p>You and your opponent will both answer the same 10 questions from this unit.</p>
    <div class="unitgrid">${units().map(n=>{const U=window.UNITS[n];return`<button data-unit="${n}" style="--c:${U.neon||'#a3ff3c'}"><b>UNIT ${n}</b>${esc(U.title)}</button>`}).join('')}</div>
    <div class="row"><button class="btn ghost" id="dHub">Back</button></div></section>`);
-  D={me:nm};
 }
-
-/* the duel screen, used live (challenger vs dummy, responder vs ghost) */
-function startDuel(mode,u,seed,opp){
-  D={...D,mode,u,seed,opp,Q:questions(u,seed),t:0,ans:[],lock:false};
-  D.me=D.me||cleanName(myName());
-  const U=window.UNITS[u],vsDummy=mode==='challenge';
-  view(`<div class="board"><div class="stat"><small>DUEL · UNIT ${u}</small><b>${esc(U.title)}</b></div><div class="stat"><small>${vsDummy?'YOUR CODE':'OPPONENT'}</small><b id="codeHint">${vsDummy?'Unlocks after question 10':esc(opp)}</b></div></div>
+function roomScreen(u,seed){
+  D={me:D.me,u,seed};const code=roomCode(u,seed,D.me);
+  view(`<section class="story"><span class="kick">NEW DUEL · UNIT ${u} · ${esc(window.UNITS[u].title.toUpperCase())}</span><h2>YOUR ROOM CODE</h2>
+   <p>Give this code to your opponent <b>now</b>. As soon as they enter it in their Duel Arena, you both answer the same 10 questions at the same time.</p>
+   <div class="duelcode">${code}</div>
+   <div class="row"><button class="btn ghost" data-code="${code}">Copy room code</button></div><p class="meta" id="copied"></p>
+   <div class="row"><button class="btn" id="dGo">Start answering ▶</button><button class="btn ghost" id="dHub">Cancel</button></div></section>`);
+}
+/* the duel screen. solo = answering at the same time as the opponent; ghost = fighting a finish code live */
+function startPlay(u,seed,opp,ghost){
+  D={me:D.me,u,seed,opp:opp||null,ghost:ghost||null,mode:ghost?'ghost':'solo',Q:questions(u,seed),t:0,ans:[],lock:false,hits:0};
+  const U=window.UNITS[u],oppName=opp||'Your opponent';
+  view(`<div class="board"><div class="stat"><small>DUEL · UNIT ${u}</small><b>${esc(U.title)}</b></div><div class="stat"><small>OPPONENT</small><b>${esc(oppName)}</b></div></div>
    <div class="field"><div class="aslot"><div class="arena" id="arena">${background('arena')}
      <div class="plate"><b>${esc(D.me)} (YOU)</b><div class="hp" id="hpMe"></div></div>
-     <div class="plate r"><b>${vsDummy?'TRAINING DUMMY':esc(opp)}</b>${vsDummy?'<small>Recording your moves. Finish all 10 questions to get your challenge code.</small>':''}<div class="hp" id="hpThem"></div></div>
+     <div class="plate r"><b>${esc(oppName)}</b>${ghost?'':'<small>Answering the same questions right now.</small>'}<div class="hp" id="hpThem"></div></div>
      <div class="turnno" id="turnno"></div><div class="vs">VS</div>
-     <div class="hero me" id="fMe">${sprite('hero')}</div><div class="hero them" id="fThem">${vsDummy?sprite('golem',DUMMY):sprite('hero',RIVAL)}</div>
+     <div class="hero me" id="fMe">${sprite('hero')}</div><div class="hero them" id="fThem" style="${ghost?'':'opacity:.55'}">${sprite('hero',RIVAL)}</div>
      <div class="pop l" id="popL"></div><div class="pop r" id="popR"></div><div class="dice" id="dice"></div></div></div>
    <div class="ticket" id="ticket"></div><div class="crt"><div id="vis"></div><div class="cap" id="cap"></div></div><div class="q" id="qbox"></div></div>`);
   bars();turn();
 }
+const row=n=>Array.from({length:HP},(_,i)=>`<i class="${i<n?'':'gone'}"></i>`).join('');
+function liveSim(upTo){const r=roleOf(D.me,cleanName(D.opp));const bits=D.ans.concat(Array(TURNS).fill(false)).slice(0,TURNS);return{r,turns:r==='A'?simulate(D.seed,bits,D.ghost,upTo):simulate(D.seed,D.ghost,bits,upTo)}}
 function bars(){
-  const vsDummy=D.mode==='challenge';let me=HP,them=HP;
-  if(!vsDummy&&D.ans.length>0){const s=simulate(D.seed,D.ghost,D.ans,D.ans.length),l=s[s.length-1];me=l.hpB;them=l.hpA}
-  if(vsDummy){them=HP;me=HP}
-  const row=n=>Array.from({length:HP},(_,i)=>`<i class="${i<n?'':'gone'}"></i>`).join('');
-  $('hpMe').innerHTML=row(me);$('hpThem').innerHTML=vsDummy?`<span style="font-family:var(--px);font-size:9px;color:var(--soft)">HITS LANDED: ${D.hits||0}</span>`:row(them);
+  if(D.mode==='ghost'&&D.ans.length){const {r,turns}=liveSim(D.ans.length),l=turns[turns.length-1];$('hpMe').innerHTML=row(Math.max(0,r==='A'?l.hpA:l.hpB));$('hpThem').innerHTML=row(Math.max(0,r==='A'?l.hpB:l.hpA));return}
+  $('hpMe').innerHTML=row(HP);
+  $('hpThem').innerHTML=D.mode==='ghost'?row(HP):`<span style="font-family:var(--px);font-size:9px;color:var(--soft)">YOUR HITS: ${D.hits}/${D.ans.length}</span>`;
 }
 function turn(){
   const q=D.Q[D.t],U=window.UNITS[D.u];D.lock=false;
   $('turnno').textContent=`TURN ${D.t+1}/${TURNS}`;
-  if(D.mode==='challenge'){const left=TURNS-D.t;$('codeHint').textContent=left===1?'Unlocks after this question!':`Unlocks in ${left} questions`}
-  $('ticket').innerHTML=`<span class="crisis">DUEL QUESTION ${D.t+1}</span>`+U.ticket(q.r);
+  $('ticket').innerHTML=`<span class="crisis">DUEL QUESTION ${D.t+1} OF ${TURNS}</span>`+U.ticket(q.r);
   D.st={i:q.si,marks:[],picks:[],done:false,anim:false};
   for(let k=0;k<q.si;k++){const prev=D.Q[D.t-(q.si-k)];if(prev&&prev.ri===q.ri){D.st.marks[k]=D.ans[D.t-(q.si-k)]?1:0}}
   paint();
@@ -181,79 +190,94 @@ async function answer(i){
   D.ans[D.t]=ok;D.st.marks[q.si]=ok?1:0;D.st.picks[q.si]=i;if(q.si===q.steps.length-1)D.st.done=true;paint(true);
   $('fbx').innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'CORRECT':'NOT QUITE'}</b>${esc(s.x)}</div><p class="rollline" id="dl"></p>`;
   const t=D.t;
-  if(D.mode==='challenge'){let c=0;for(let k=t;k>=0&&D.ans[k];k--)c++;const st=strike(D.seed,'A',t,ok,c);if(st.hit)D.hits=(D.hits||0)+1;
-    await showStrike('me',st,'YOU');bars();$('dl').innerHTML=`You rolled ${st.d.join(' and ')}, kept <b>${st.keep}</b>${st.bonus?` + ${st.bonus} combo`:''} vs. armor ${AC}: ${st.hit?'<b style="color:var(--ok)">hit</b>':'<b style="color:var(--bad)">miss</b>'}.`}
-  else{const sim=simulate(D.seed,D.ghost,D.ans,t+1),tr=sim[sim.length-1];
-    await showStrike('them',tr.a,D.opp);await showStrike('me',tr.b,'YOU');bars();
-    $('dl').innerHTML=`${esc(D.opp)} was <b class="${D.ghost[t]?'':''}" style="color:${D.ghost[t]?'var(--ok)':'var(--bad)'}">${D.ghost[t]?'right':'wrong'}</b> and ${tr.a.hit?'hit':'missed'}. You ${tr.b.hit?'hit':'missed'}. Health: you ${Math.max(0,tr.hpB)}, ${esc(D.opp)} ${Math.max(0,tr.hpA)}.`;
-    if(tr.hpA<=0||tr.hpB<=0){D.over=true}}
+  if(D.mode==='solo'){let c=0;for(let k=t;k>=0&&D.ans[k];k--)c++;const st=strike(D.seed,'A',t,ok,c);if(st.hit)D.hits++;
+    await showStrike('me',st,'YOU');bars();$('dl').innerHTML=`You rolled ${st.d.join(' and ')}, kept <b>${st.keep}</b>${st.bonus?` + ${st.bonus} combo`:''} vs. armor ${AC}: ${st.hit?'<b style="color:var(--ok)">hit</b>':'<b style="color:var(--bad)">miss</b>'}. Your opponent's attacks are revealed when you swap finish codes.`}
+  else{const {r,turns}=liveSim(t+1),tr=turns[turns.length-1],mine=r==='A'?tr.a:tr.b,theirs=r==='A'?tr.b:tr.a,hpMe=Math.max(0,r==='A'?tr.hpA:tr.hpB),hpThem=Math.max(0,r==='A'?tr.hpB:tr.hpA);
+    await showStrike('them',theirs,D.opp);await showStrike('me',mine,'YOU');bars();
+    $('dl').innerHTML=`${esc(D.opp)} was <b style="color:${D.ghost[t]?'var(--ok)':'var(--bad)'}">${D.ghost[t]?'right':'wrong'}</b> and ${theirs.hit?'hit':'missed'}. You ${mine.hit?'hit':'missed'}. Health: you ${hpMe}, ${esc(D.opp)} ${hpThem}.`;
+    if(tr.hpA<=0||tr.hpB<=0)D.over=true}
   const last=D.t===TURNS-1||D.over;
-  $('fbx').insertAdjacentHTML('beforeend',`<div class="row"><button class="btn" id="${last?'dFinish':'dNext'}">${last?(D.mode==='challenge'?'Get my challenge code ▶':'See the result ▶'):'Next turn ▶'}</button></div>`);
+  $('fbx').insertAdjacentHTML('beforeend',`<div class="row"><button class="btn" id="${last?'dFinish':'dNext'}">${last?(D.mode==='solo'?'Get my finish code ▶':'See the result ▶'):'Next turn ▶'}</button></div>`);
   $(last?'dFinish':'dNext').focus({preventScroll:true});
 }
 function next(){D.t++;turn();window.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}
 
 /* ---------- endings ---------- */
 function review(Q,ans,label){return`<details class="wall"><summary>QUESTION REVIEW</summary><div class="review">${Q.map((q,i)=>{const s=q.steps[q.si];return`<div><b>${i+1}. ${esc(s.review&&s.review!==s.t?s.review+' — '+s.t:s.t)}</b><span class="a">✓ ${esc(s.o[s.a])}</span>${ans?` · ${label}: ${ans[i]===undefined?'—':ans[i]?'right':'wrong'}`:''}<br><span class="meta">${esc(s.x)}</span></div>`}).join('')}</div></details>`}
-function finishChallenge(){
-  const code=makeCode(D.u,D.seed,D.ans,D.me),n=D.ans.filter(Boolean).length;
-  view(`<section class="story"><span class="kick">CHALLENGE RECORDED · UNIT ${D.u}</span><h2>SEND THIS CODE</h2>
-   <p>You got <b>${n} of ${TURNS}</b> right and landed <b>${D.hits||0}</b> hits on the dummy. Send this code to a classmate. They'll face your recorded moves on the same questions.</p>
-   <div class="duelcode" id="theCode">${code}</div>
-   <div class="row"><button class="btn" id="dCopy" data-code="${code}">Copy code</button><button class="btn ghost" id="dHub">Back to the Duel Arena</button></div><p class="meta" id="copied"></p>
-   <p class="warn">When they finish, they'll get a <b>result code</b> to send back. Paste it into the Duel Arena to watch the replay and record the result.</p>${review(D.Q,D.ans,'You')}</section>`);
+function finishScreen(){
+  const bits=D.ans.concat(Array(TURNS).fill(false)).slice(0,TURNS),code=finishCode(D.u,D.seed,bits,D.me),n=D.ans.filter(Boolean).length;
+  saveRun(D.seed,{u:D.u,bits,name:D.me,code});
+  view(`<section class="story"><span class="kick">DUEL · UNIT ${D.u} · ${esc(window.UNITS[D.u].title.toUpperCase())}</span><h2>YOU'RE DONE! SWAP CODES</h2>
+   <p>You got <b>${n} of ${TURNS}</b> right and landed <b>${D.hits}</b> hits. Give your <b>finish code</b> to ${D.opp?esc(D.opp):'your opponent'}, and type theirs below to watch the battle.</p>
+   <p class="meta" style="margin:0">Your finish code:</p><div class="duelcode">${code}</div>
+   <div class="row"><button class="btn ghost" data-code="${code}">Copy my finish code</button></div><p class="meta" id="copied"></p>
+   <label for="fCode" style="margin-top:16px">Your opponent's finish code</label><input class="codein" id="fCode" autocomplete="off" spellcheck="false" placeholder="${G}${B36(D.u)}-${B36(D.seed).padStart(5,'0')}-…">
+   <div class="row"><button class="btn" id="dBattle">See the battle ▶</button><button class="btn ghost" id="dHub">Back to the Duel Arena</button></div><p class="err" id="dErr"></p>
+   <p class="warn">Still waiting on your opponent? Your finish code is saved on this device. Come back to the Duel Arena and enter their finish code anytime.</p>${review(D.Q,D.ans,'You')}</section>`);
 }
-function resultScreen(code,u,seed,ba,bb,na,nb,meIs,live){
-  const Q=questions(u,seed),turns=simulate(seed,ba,bb),v=verdict(turns,ba,bb),last=turns[turns.length-1];
-  const meName=meIs==='A'?na:nb,them=meIs==='A'?nb:na,res=v.w===null?'t':v.w===meIs?'w':'l';
-  const fresh=record(code,res,them,u);
-  const reply=live?makeCode(u,seed,ba,na,bb,nb):null;
-  const title=res==='w'?'YOU WIN!':res==='l'?`${esc(them)} WINS`:'IT\'S A TIE';
+function resultScreen(u,seed,me,them,live){
+  const r=roleOf(me.name,them.name),A=r==='A'?me:them,B=r==='A'?them:me;
+  const Q=questions(u,seed),turns=simulate(seed,A.bits,B.bits),v=verdict(turns,A.bits,B.bits),last=turns[turns.length-1];
+  const res=v.w===null?'t':v.w===r?'w':'l',hpMe=Math.max(0,r==='A'?last.hpA:last.hpB),hpThem=Math.max(0,r==='A'?last.hpB:last.hpA);
+  const fresh=record(`${seed}|${[me.name,them.name].sort().join('|')}`,res,them.name,u);
+  const title=res==='w'?'YOU WIN!':res==='l'?`${esc(them.name)} WINS`:'IT\'S A TIE';
   view(`<section class="story"><span class="kick">DUEL RESULT · UNIT ${u} · ${esc(window.UNITS[u].title.toUpperCase())}</span>
    <div class="banner">${background('arena')}<div class="lineup"><div style="${res==='l'?'opacity:.35':''}">${sprite('hero')}</div><div style="width:40px"></div><div style="${res==='w'?'opacity:.35':''}">${sprite('hero',RIVAL)}</div></div></div>
    <p class="banner2" style="color:${res==='w'?'var(--ok)':res==='l'?'var(--bad)':'var(--gold)'}">${title}</p>
-   <p style="text-align:center;margin:0 auto">${esc(meName)} ${Math.max(0,meIs==='A'?last.hpA:last.hpB)} ♥ · ${esc(them)} ${Math.max(0,meIs==='A'?last.hpB:last.hpA)} ♥ </p><p style="text-align:center;margin:4px auto 0" class="meta">Decided ${esc(v.why)}${turns.length<TURNS?` on turn ${turns.length}`:' after all 10 turns'}.</p>
-   ${reply?`<p style="margin-top:18px"><b>Send this result code back to ${esc(them)}</b> so they can see the duel too:</p><div class="duelcode">${reply}</div><div class="row"><button class="btn" id="dCopy" data-code="${reply}">Copy result code</button></div><p class="meta" id="copied"></p>`:''}
+   <p style="text-align:center;margin:0 auto">${esc(me.name)} ${hpMe} ♥ · ${esc(them.name)} ${hpThem} ♥</p><p style="text-align:center;margin:4px auto 0" class="meta">Decided ${esc(v.why)}${turns.length<TURNS?` on turn ${turns.length}`:' after all 10 turns'}.</p>
+   ${live?`<p style="margin-top:18px"><b>Send your finish code to ${esc(them.name)}</b> so they can see the battle too:</p><div class="duelcode">${me.code}</div><div class="row"><button class="btn ghost" data-code="${me.code}">Copy my finish code</button></div><p class="meta" id="copied"></p>`:''}
    ${!fresh?'<p class="meta">This duel was already in your record, so it wasn\'t counted twice.</p>':''}
-   <table class="dlog"><tr><th>TURN</th><th>${esc(na)}</th><th>ROLL</th><th>${esc(nb)}</th><th>ROLL</th><th>HEALTH</th></tr>${turns.map(t=>`<tr><td>${t.t+1}</td><td class="${t.a.ok?'y':'n'}">${t.a.ok?'✓':'✗'}</td><td>${t.a.keep}${t.a.bonus?'+'+t.a.bonus:''} ${t.a.hit?'hit':'miss'}</td><td class="${t.b.ok?'y':'n'}">${t.b.ok?'✓':'✗'}</td><td>${t.b.keep}${t.b.bonus?'+'+t.b.bonus:''} ${t.b.hit?'hit':'miss'}</td><td>${Math.max(0,t.hpA)}–${Math.max(0,t.hpB)}</td></tr>`).join('')}</table>
-   <div class="row"><button class="btn ghost" id="dHub">Back to the Duel Arena</button>${meIs==='A'?'':'<button class="btn ghost" id="dNewSame" data-u="'+u+'">Challenge someone on this unit</button>'}</div>
-   ${review(Q,meIs==='A'?ba:bb,'You')}</section>`);
+   <table class="dlog"><tr><th>TURN</th><th>${esc(me.name)}</th><th>ROLL</th><th>${esc(them.name)}</th><th>ROLL</th><th>HEALTH</th></tr>${turns.map(t=>{const m=r==='A'?t.a:t.b,o=r==='A'?t.b:t.a,hm=Math.max(0,r==='A'?t.hpA:t.hpB),ho=Math.max(0,r==='A'?t.hpB:t.hpA);return`<tr><td>${t.t+1}</td><td class="${m.ok?'y':'n'}">${m.ok?'✓':'✗'}</td><td>${m.keep}${m.bonus?'+'+m.bonus:''} ${m.hit?'hit':'miss'}</td><td class="${o.ok?'y':'n'}">${o.ok?'✓':'✗'}</td><td>${o.keep}${o.bonus?'+'+o.bonus:''} ${o.hit?'hit':'miss'}</td><td>${hm}–${ho}</td></tr>`}).join('')}</table>
+   <div class="row"><button class="btn ghost" id="dHub">Back to the Duel Arena</button><button class="btn ghost" id="dNewSame" data-u="${u}">New duel on this unit</button></div>
+   ${review(Q,me.bits,'You')}</section>`);
 }
-async function replay(c){
-  /* challenger watches the finished duel play out, then sees the result */
-  D={mode:'replay',u:c.u,seed:c.seed,Q:questions(c.u,c.seed),me:c.na,opp:c.nb};
-  view(`<div class="board"><div class="stat"><small>REPLAY · UNIT ${c.u}</small><b>${esc(window.UNITS[c.u].title)}</b></div><div class="stat"><small>OPPONENT</small><b>${esc(c.nb)}</b></div></div>
-   <div class="arena" id="arena">${background('arena')}<div class="plate"><b>${esc(c.na)} (YOU)</b><div class="hp" id="hpMe"></div></div><div class="plate r"><b>${esc(c.nb)}</b><div class="hp" id="hpThem"></div></div>
+async function battle(me,them,u,seed){
+  /* both players finished: watch the battle play out, then the result */
+  const r=roleOf(me.name,them.name),A=r==='A'?me:them,B=r==='A'?them:me;
+  D={mode:'replay',u,seed,me:me.name,skip:false};
+  view(`<div class="board"><div class="stat"><small>BATTLE · UNIT ${u}</small><b>${esc(window.UNITS[u].title)}</b></div><div class="stat"><small>OPPONENT</small><b>${esc(them.name)}</b></div></div>
+   <div class="arena" id="arena">${background('arena')}<div class="plate"><b>${esc(me.name)} (YOU)</b><div class="hp" id="hpMe"></div></div><div class="plate r"><b>${esc(them.name)}</b><div class="hp" id="hpThem"></div></div>
    <div class="turnno" id="turnno"></div><div class="vs">VS</div><div class="hero me" id="fMe">${sprite('hero')}</div><div class="hero them" id="fThem">${sprite('hero',RIVAL)}</div>
    <div class="pop l" id="popL"></div><div class="pop r" id="popR"></div><div class="dice" id="dice"></div></div>
    <div class="row" style="justify-content:center"><button class="btn ghost" id="dSkip">Skip to the result</button></div>`);
-  const turns=simulate(c.seed,c.ba,c.bb),row=n=>Array.from({length:HP},(_,i)=>`<i class="${i<n?'':'gone'}"></i>`).join('');
-  $('hpMe').innerHTML=row(HP);$('hpThem').innerHTML=row(HP);D.skip=false;
+  const turns=simulate(seed,A.bits,B.bits);$('hpMe').innerHTML=row(HP);$('hpThem').innerHTML=row(HP);
   for(const t of turns){if(D.skip||D.mode!=='replay')break;$('turnno').textContent=`TURN ${t.t+1}/${TURNS}`;
-    await showStrike('me',t.a,'YOU');if(D.skip)break;await showStrike('them',t.b,c.nb);
-    $('hpMe').innerHTML=row(Math.max(0,t.hpA));$('hpThem').innerHTML=row(Math.max(0,t.hpB));await wait(300)}
-  if(D.mode==='replay')resultScreen(c.code,c.u,c.seed,c.ba,c.bb,c.na,c.nb,'A',false);
+    const m=r==='A'?t.a:t.b,o=r==='A'?t.b:t.a;
+    await showStrike('me',m,'YOU');if(D.skip)break;await showStrike('them',o,them.name);
+    $('hpMe').innerHTML=row(Math.max(0,r==='A'?t.hpA:t.hpB));$('hpThem').innerHTML=row(Math.max(0,r==='A'?t.hpB:t.hpA));await wait(300)}
+  if(D.mode==='replay')resultScreen(u,seed,me,them,false);
 }
-function enterCode(){
-  const c=parseCode($('dCode').value);if(c.err){$('dErr').textContent=c.err;return}
-  if(c.kind==='challenge'){const nm=$('dn').value.trim();if(!nm){$('dErr').textContent='Type your duel name first, so your opponent knows who beat them.';return}
-    store.set('arcade-name',nm);D={me:cleanName(nm),ghost:c.ba,challengeCode:c.code,na:c.na};startDuel('respond',c.u,c.seed,c.na);return}
-  if(rec().seen[c.code]){resultScreen(c.code,c.u,c.seed,c.ba,c.bb,c.na,c.nb,'A',false);return}
-  replay(c);
+function useCode(raw,errEl){
+  const c=parseCode(raw);const err=m=>{$(errEl).textContent=m};if(c.err)return err(c.err);
+  const me=D&&D.me&&!$('dn')?D.me:needName();if(!me)return;D={...(D||{}),me};
+  const mine=runs()[c.seed];
+  if(c.kind==='room'){
+    if(cleanName(c.host)===me)return err('That\'s your own room code. Give it to your opponent so they can join.');
+    if(mine&&mine.name===me)return err('You already finished this duel. Enter your opponent\'s finish code to see the battle.');
+    return startPlay(c.u,c.seed,c.host,null);
+  }
+  if(cleanName(c.name)===me)return err(mine?'That\'s your own finish code. Enter your opponent\'s.':'That finish code has your name on it. You and your opponent need different duel names.');
+  const them={name:c.name,bits:c.bits};
+  if(mine&&mine.name===me)return battle({name:me,bits:mine.bits,code:mine.code},them,c.u,c.seed);
+  startPlay(c.u,c.seed,c.name,c.bits); /* opponent already finished: fight their moves live */
 }
 
 /* ---------- input ---------- */
 function onClick(e){const t=e.target.closest('button');if(!t)return;
-  if(t.classList.contains('opt')&&D&&D.Q)return answer(+t.dataset.i);
-  if(t.dataset.unit){const u=+t.dataset.unit,seed=Math.floor(Math.random()*60466175);startDuel('challenge',u,seed,null);return}
-  if(t.dataset.code){const done=()=>$('copied').textContent='Copied! Paste it in Google Chat, a Classroom comment, or anywhere your classmate will see it.';
+  if(t.classList.contains('opt')&&D&&D.Q&&D.mode!=='replay')return answer(+t.dataset.i);
+  if(t.dataset.unit){roomScreen(+t.dataset.unit,Math.floor(Math.random()*60466175));return}
+  if(t.dataset.code){const done=()=>$('copied').textContent='Copied! Paste it in Google Chat, a Classroom comment, or just read it out.';
     try{navigator.clipboard.writeText(t.dataset.code).then(done).catch(()=>$('copied').textContent='Copy it by hand: '+t.dataset.code)}catch(err){$('copied').textContent='Copy it by hand: '+t.dataset.code}return}
-  const A={dNew:pickUnit,dHub:hub,dEnter:enterCode,dNext:next,dSkip(){D.skip=true},
-    dFinish(){if(D.mode==='challenge')finishChallenge();else resultScreen(D.challengeCode,D.u,D.seed,D.ghost,D.ans.concat(Array(TURNS).fill(false)).slice(0,TURNS),D.na,D.me,'B',true)},
-    dNewSame(){D={me:cleanName(myName())};startDuel('challenge',+t.dataset.u,Math.floor(Math.random()*60466175),null)}};
+  const A={dNew:pickUnit,dHub:hub,dNext:next,dSkip(){D.skip=true},
+    dEnter(){useCode($('dCode').value,'dErr')},dBattle(){useCode($('fCode').value,'dErr')},
+    dGo(){startPlay(D.u,D.seed,null,null)},
+    dFinish(){if(D.mode==='solo')return finishScreen();
+      const bits=D.ans.concat(Array(TURNS).fill(false)).slice(0,TURNS),code=finishCode(D.u,D.seed,bits,D.me);saveRun(D.seed,{u:D.u,bits,name:D.me,code});
+      resultScreen(D.u,D.seed,{name:D.me,bits,code},{name:cleanName(D.opp),bits:D.ghost},true)},
+    dNewSame(){D={me:cleanName(myName())};roomScreen(+t.dataset.u,Math.floor(Math.random()*60466175))}};
   if(A[t.id])A[t.id]();
 }
-function onKey(e){if(!D||!D.Q||D.lock)return;const n=+e.key;if(n>=1&&n<=9){const b=document.querySelector(`.duel .opt[data-i="${n-1}"]`);if(b&&!b.disabled)answer(n-1)}}
+function onKey(e){if(!D||!D.Q||D.lock||D.mode==='replay')return;const n=+e.key;if(n>=1&&n<=9){const b=document.querySelector(`.duel .opt[data-i="${n-1}"]`);if(b&&!b.disabled)answer(n-1)}}
 function mount(root){ROOT=root;root.addEventListener('click',onClick);document.addEventListener('keydown',onKey);hub()}
 window.Duel={mount};
 })();
