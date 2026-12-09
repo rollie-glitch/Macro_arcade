@@ -111,9 +111,10 @@ function hub(){
   view(`<section class="story"><div class="banner">${background('arena')}<div class="lineup"><div>${sprite('hero')}</div><div style="width:40px"></div><div>${sprite('hero',RIVAL)}</div></div></div>
    <span class="kick">${esc(CFG.title.toUpperCase())} · DUEL ARENA</span><h2>CHALLENGE A CLASSMATE</h2>
    <p>Pick a unit and answer 10 questions. You'll get a <b>challenge code</b> to send a classmate. They answer the exact same questions and fight your recorded moves, turn by turn. Every attack follows the Battle Mode rules: a right answer rolls with advantage, combos add power, and the dice are the same for both of you, so <b>only your answers decide the duel</b>.</p>
+   <ol class="rules"><li><b>Create a challenge:</b> pick a unit and answer 10 questions. <b>Your challenge code appears after question 10.</b></li><li><b>Send the code</b> to a classmate (Google Chat, a Classroom comment, or on paper).</li><li><b>They enter it below,</b> answer the same 10 questions, and fight your moves. They'll send you a result code back to see who won.</li></ol>
    <div class="recline"><span>WINS ${R.w}</span><span>LOSSES ${R.l}</span><span>TIES ${R.t}</span></div>
    <div class="grid2" style="margin-top:16px"><div><label for="dn">Your duel name</label><input id="dn" maxlength="10" autocomplete="off" value="${esc(cleanName(myName())==='PLAYER'?'':cleanName(myName()))}"></div></div>
-   <div class="row"><button class="btn" id="dNew">Start a challenge</button></div>
+   <div class="row"><button class="btn" id="dNew">Create a challenge (your code comes at the end)</button></div>
    <h3 style="margin-top:24px;font-family:var(--px);font-size:12px;color:var(--gold)">GOT A CODE?</h3>
    <p class="meta" style="margin:6px 0 8px">Paste a <b>challenge code</b> to accept a duel, or a <b>result code</b> your opponent sent back to see who won.</p>
    <input class="codein" id="dCode" autocomplete="off" spellcheck="false" placeholder="${G}3-4F9KQ-RB-JESSE-X7K">
@@ -124,7 +125,7 @@ function hub(){
 function pickUnit(){
   const nm=cleanName($('dn').value);if(!$('dn').value.trim()){$('dErr').textContent='Type your duel name first.';return}
   store.set('arcade-name',$('dn').value.trim());
-  view(`<section class="story"><span class="kick">NEW CHALLENGE · ${esc(nm)}</span><h2>PICK A UNIT</h2><p>Both of you will get the same 10 questions from this unit.</p>
+  view(`<section class="story"><span class="kick">NEW CHALLENGE · ${esc(nm)}</span><h2>PICK A UNIT</h2><p>Both of you will get the same 10 questions from this unit. Answer all 10 and your <b>challenge code</b> appears at the end.</p>
    <div class="unitgrid">${units().map(n=>{const U=window.UNITS[n];return`<button data-unit="${n}" style="--c:${U.neon||'#a3ff3c'}"><b>UNIT ${n}</b>${esc(U.title)}</button>`}).join('')}</div>
    <div class="row"><button class="btn ghost" id="dHub">Back</button></div></section>`);
   D={me:nm};
@@ -135,10 +136,10 @@ function startDuel(mode,u,seed,opp){
   D={...D,mode,u,seed,opp,Q:questions(u,seed),t:0,ans:[],lock:false};
   D.me=D.me||cleanName(myName());
   const U=window.UNITS[u],vsDummy=mode==='challenge';
-  view(`<div class="board"><div class="stat"><small>DUEL · UNIT ${u}</small><b>${esc(U.title)}</b></div><div class="stat"><small>${vsDummy?'MODE':'OPPONENT'}</small><b>${vsDummy?'Recording':esc(opp)}</b></div></div>
+  view(`<div class="board"><div class="stat"><small>DUEL · UNIT ${u}</small><b>${esc(U.title)}</b></div><div class="stat"><small>${vsDummy?'YOUR CODE':'OPPONENT'}</small><b id="codeHint">${vsDummy?'Unlocks after question 10':esc(opp)}</b></div></div>
    <div class="field"><div class="aslot"><div class="arena" id="arena">${background('arena')}
      <div class="plate"><b>${esc(D.me)} (YOU)</b><div class="hp" id="hpMe"></div></div>
-     <div class="plate r"><b>${vsDummy?'TRAINING DUMMY':esc(opp)}</b>${vsDummy?'<small>Your moves are being recorded for your opponent.</small>':''}<div class="hp" id="hpThem"></div></div>
+     <div class="plate r"><b>${vsDummy?'TRAINING DUMMY':esc(opp)}</b>${vsDummy?'<small>Recording your moves. Finish all 10 questions to get your challenge code.</small>':''}<div class="hp" id="hpThem"></div></div>
      <div class="turnno" id="turnno"></div><div class="vs">VS</div>
      <div class="hero me" id="fMe">${sprite('hero')}</div><div class="hero them" id="fThem">${vsDummy?sprite('golem',DUMMY):sprite('hero',RIVAL)}</div>
      <div class="pop l" id="popL"></div><div class="pop r" id="popR"></div><div class="dice" id="dice"></div></div></div>
@@ -155,6 +156,7 @@ function bars(){
 function turn(){
   const q=D.Q[D.t],U=window.UNITS[D.u];D.lock=false;
   $('turnno').textContent=`TURN ${D.t+1}/${TURNS}`;
+  if(D.mode==='challenge'){const left=TURNS-D.t;$('codeHint').textContent=left===1?'Unlocks after this question!':`Unlocks in ${left} questions`}
   $('ticket').innerHTML=`<span class="crisis">DUEL QUESTION ${D.t+1}</span>`+U.ticket(q.r);
   D.st={i:q.si,marks:[],picks:[],done:false,anim:false};
   for(let k=0;k<q.si;k++){const prev=D.Q[D.t-(q.si-k)];if(prev&&prev.ri===q.ri){D.st.marks[k]=D.ans[D.t-(q.si-k)]?1:0}}
@@ -186,7 +188,7 @@ async function answer(i){
     $('dl').innerHTML=`${esc(D.opp)} was <b class="${D.ghost[t]?'':''}" style="color:${D.ghost[t]?'var(--ok)':'var(--bad)'}">${D.ghost[t]?'right':'wrong'}</b> and ${tr.a.hit?'hit':'missed'}. You ${tr.b.hit?'hit':'missed'}. Health: you ${Math.max(0,tr.hpB)}, ${esc(D.opp)} ${Math.max(0,tr.hpA)}.`;
     if(tr.hpA<=0||tr.hpB<=0){D.over=true}}
   const last=D.t===TURNS-1||D.over;
-  $('fbx').insertAdjacentHTML('beforeend',`<div class="row"><button class="btn" id="${last?'dFinish':'dNext'}">${last?'See the result ▶':'Next turn ▶'}</button></div>`);
+  $('fbx').insertAdjacentHTML('beforeend',`<div class="row"><button class="btn" id="${last?'dFinish':'dNext'}">${last?(D.mode==='challenge'?'Get my challenge code ▶':'See the result ▶'):'Next turn ▶'}</button></div>`);
   $(last?'dFinish':'dNext').focus({preventScroll:true});
 }
 function next(){D.t++;turn();window.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}
